@@ -2,31 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HomeFallback } from "@/components/HomeFallback";
 import { OptimizerApp } from "@/components/OptimizerApp";
-import { parseLocale } from "@/lib/i18n/locale";
 import {
   buildEmbed,
   ogImageQuery,
   searchParamsFromRecord,
 } from "@/lib/share/embed";
-import { getCatalog } from "@/lib/tarkov/catalog";
-
-async function weaponForEmbed(weaponId: string | null, lang: string) {
-  if (!weaponId) return null;
-  try {
-    const catalog = await getCatalog(parseLocale(lang));
-    const summary = catalog.weapons.find((weapon) => weapon.id === weaponId);
-    if (summary) return summary;
-    const item = catalog.items.get(weaponId);
-    if (!item) return null;
-    return {
-      name: item.name,
-      shortName: item.shortName,
-      iconLink: item.iconLink,
-    };
-  } catch {
-    return null;
-  }
-}
+import { findWeaponForEmbed } from "@/lib/tarkov/catalog";
 
 export async function generateMetadata({
   searchParams,
@@ -35,7 +16,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const raw = await searchParams;
   const params = searchParamsFromRecord(raw);
-  const weapon = await weaponForEmbed(params.get("w"), params.get("lang") ?? "en");
+  const weapon = await findWeaponForEmbed(
+    params.get("w"),
+    params.get("lang") ?? "en",
+  );
   const embed = buildEmbed(params, weapon);
   const ogQuery = ogImageQuery(params);
   const image = ogQuery ? `/og?${ogQuery}` : "/og";

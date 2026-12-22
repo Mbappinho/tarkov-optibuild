@@ -1,87 +1,18 @@
-import { cachedOptimize } from "@/lib/optimizer/cache";
-import { hydrateBuild, type SnapshotPart } from "@/lib/optimizer/hydrate";
-import { snapshotUsesBlockedReceiver } from "@/lib/optimizer/optic-rail";
-import { optimizeWeapon } from "@/lib/optimizer/optimize";
 import {
   clientIp,
   consumeRateLimit,
   rateLimitResponse,
 } from "@/lib/http/rate-limit";
-import { parseLocale } from "@/lib/i18n/locale";
+import { cachedOptimize } from "@/lib/optimizer/cache";
+import { hydrateBuild } from "@/lib/optimizer/hydrate";
+import { snapshotUsesBlockedReceiver } from "@/lib/optimizer/optic-rail";
+import { optimizeWeapon } from "@/lib/optimizer/optimize";
+import { parseOptimizeRequest } from "@/lib/optimizer/request";
+import { OptimizerError } from "@/lib/optimizer/types";
 import { getCatalog } from "@/lib/tarkov/catalog";
-import { defaultTraderLevels } from "@/lib/tarkov/defaults";
-import type {
-  MagazineClass,
-  Objective,
-  OptimizeConstraints,
-  TraderName,
-} from "@/lib/tarkov/types";
-import { GUN_TRADERS } from "@/lib/tarkov/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
-
-type Body = {
-  weaponId?: string;
-  objective?: Objective;
-  flea?: boolean;
-  budget?: number | null;
-  includeQuestLocked?: boolean;
-  includeLoot?: boolean;
-  traders?: Partial<Record<TraderName, number>>;
-  requireSuppressor?: boolean;
-  magazineClass?: MagazineClass;
-  parts?: SnapshotPart[];
-  lang?: string;
-};
-
-function parseConstraints(body: Body): OptimizeConstraints {
-  const traders = defaultTraderLevels();
-  for (const name of GUN_TRADERS) {
-    const value = body.traders?.[name];
-    if (typeof value === "number" && value >= 1 && value <= 4) {
-      traders[name] = Math.round(value);
-    }
-  }
-
-  const budget =
-    typeof body.budget === "number" && body.budget > 0 ? body.budget : null;
-
-  const objective: Objective =
-    body.objective === "recoil" ||
-    body.objective === "ergonomics" ||
-    body.objective === "balanced"
-      ? body.objective
-      : "balanced";
-
-  return {
-    traders,
-    flea: body.flea !== false,
-    budget,
-    includeQuestLocked: Boolean(body.includeQuestLocked),
-    includeLoot: body.includeLoot !== false,
-    objective,
-    requireSuppressor: Boolean(body.requireSuppressor),
-    magazineClass: body.magazineClass === "drum" ? "drum" : "std",
-  };
-}
-
-function parseSnapshot(raw: Body["parts"]): SnapshotPart[] | null {
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-  const parts: SnapshotPart[] = [];
-  for (const entry of raw) {
-    if (
-      typeof entry?.slotId !== "string" ||
-      typeof entry?.itemId !== "string" ||
-      !entry.slotId ||
-      !entry.itemId
-    ) {
-      continue;
-    }
-    parts.push({ slotId: entry.slotId, itemId: entry.itemId });
-  }
-  return parts.length ? parts : null;
-}
 
 export async function POST(request: Request) {
   const limited = consumeRateLimit(
@@ -91,46 +22,58 @@ export async function POST(request: Request) {
   );
   if (!limited.ok) return rateLimitResponse(limited.retryAfterSec);
 
+  let rawBody: unknown;
   try {
-    const body = (await request.json()) as Body;
-    if (!body.weaponId) {
-      return Response.json({ error: "weapon_required" }, { status: 400 });
-    }
+    rawBody = await request.json();
+  } catch {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
 
-    const lang = parseLocale(body.lang);
-    const catalog = await getCatalog(lang);
-    const constraints = parseConstraints(body);
-    let snapshot = parseSnapshot(body.parts);
+  let parsed;
+  try {
+    parsed = parseOptimizeRequest(rawBody);
+  } catch (error) {
+    if (error instanceof OptimizerError) {
+      return Response.json({ error: error.code }, { status: error.status });
+    }
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
+
+  let catalog;
+  try {
+    catalog = await getCatalog(parsed.lang);
+  } catch {
+    return Response.json({ error: "catalog_unavailable" }, { status: 502 });
+  }
+
+  try {
+    let snapshot = parsed.snapshot;
     if (
       snapshot &&
       snapshotUsesBlockedReceiver(
         catalog,
-        body.weaponId,
+        parsed.weaponId,
         snapshot,
-        constraints,
+        parsed.constraints,
       )
     ) {
       snapshot = null;
     }
+
     const result = snapshot
-      ? hydrateBuild(catalog, body.weaponId, snapshot, constraints)
+      ? hydrateBuild(catalog, parsed.weaponId, snapshot, parsed.constraints)
       : cachedOptimize(
           catalog.fetchedAt,
-          body.weaponId,
-          constraints,
-          () => optimizeWeapon(catalog, body.weaponId as string, constraints),
-          lang,
+          parsed.weaponId,
+          parsed.constraints,
+          () => optimizeWeapon(catalog, parsed.weaponId, parsed.constraints),
+          parsed.lang,
         );
     return Response.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    const code = message.includes("Arme introuvable")
-      ? "weapon_not_found"
-      : message.includes("Aucune pièce")
-        ? "no_parts"
-        : message.includes("Pièce introuvable")
-          ? "part_not_found"
-          : "optimize_failed";
-    return Response.json({ error: code }, { status: 500 });
+    if (error instanceof OptimizerError) {
+      return Response.json({ error: error.code }, { status: error.status });
+    }
+    return Response.json({ error: "optimize_failed" }, { status: 500 });
   }
 }

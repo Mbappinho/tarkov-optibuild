@@ -1,14 +1,29 @@
+function normalizeOrigin(value: string | undefined): string | null {
+  const trimmed = value?.trim().replace(/\/+$/, "");
+  return trimmed ? trimmed : null;
+}
+
+const DEFAULT_SITE_ORIGIN = "https://tarkov-optibuild.vercel.app";
+
 export const SITE_ORIGIN =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/^https?:\/\//, "")}`
-    : "https://tarkov-optibuild.vercel.app");
+  normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL) ??
+  (normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL)
+    ? `https://${normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL)!.replace(/^https?:\/\//, "")}`
+    : DEFAULT_SITE_ORIGIN);
+
+export const SITE_HOST = (() => {
+  try {
+    return new URL(SITE_ORIGIN).host;
+  } catch {
+    return new URL(DEFAULT_SITE_ORIGIN).host;
+  }
+})();
 
 export const GITHUB_REPO =
-  process.env.NEXT_PUBLIC_GITHUB_REPO ?? "Mbappinho/tarkov-optibuild";
+  process.env.NEXT_PUBLIC_GITHUB_REPO?.trim() || "Mbappinho/tarkov-optibuild";
 
 export const KOFI_URL =
-  process.env.NEXT_PUBLIC_KOFI_URL ?? "https://ko-fi.com/T1P023QR7T";
+  process.env.NEXT_PUBLIC_KOFI_URL?.trim() || "https://ko-fi.com/T1P023QR7T";
 
 export const GITHUB_ISSUES_URL = `https://github.com/${GITHUB_REPO}/issues`;
 
@@ -39,7 +54,6 @@ export function githubNewIssueUrl(
 }
 
 export function feedbackIssueBody(input: {
-  kind: FeedbackKind;
   details: string;
   pageUrl?: string;
   weaponName?: string;
@@ -56,7 +70,7 @@ export function feedbackIssueBody(input: {
   };
 }): string {
   const ua = (input.userAgent ?? "").slice(0, 180);
-  const lines = [
+  return [
     `## ${input.copy.heading}`,
     "",
     input.details.trim() || `_${input.copy.empty}_`,
@@ -66,6 +80,5 @@ export function feedbackIssueBody(input: {
     `- ${input.copy.page} : ${input.pageUrl || input.copy.unknown}`,
     `- ${input.copy.weapon} : ${input.weaponName || input.copy.none}`,
     `- ${input.copy.browser} : ${ua || input.copy.unknown}`,
-  ];
-  return lines.join("\n");
+  ].join("\n");
 }

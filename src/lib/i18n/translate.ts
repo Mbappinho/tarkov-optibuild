@@ -6,7 +6,7 @@ export function translate(
   key: MessageKey,
   vars?: Record<string, string | number>,
 ): string {
-  let text = messages[locale][key] ?? messages.fr[key] ?? key;
+  let text = messages[locale][key] ?? messages.en[key] ?? key;
   if (vars) {
     for (const [name, value] of Object.entries(vars)) {
       text = text.replaceAll(`{${name}}`, String(value));

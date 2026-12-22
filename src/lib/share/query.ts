@@ -1,12 +1,13 @@
 import type { Locale } from "../i18n/locale";
+import { MAX_SNAPSHOT_PARTS } from "../optimizer/request";
+import type { SnapshotPart } from "../optimizer/types";
 import { defaultTraderLevels } from "../tarkov/defaults";
-import { GUN_TRADERS } from "../tarkov/types";
-import type {
-  MagazineClass,
-  Objective,
-  TraderLevels,
+import {
+  GUN_TRADERS,
+  type MagazineClass,
+  type Objective,
+  type TraderLevels,
 } from "../tarkov/types";
-import type { SnapshotPart } from "../optimizer/hydrate";
 
 export type ShareState = {
   weaponId: string;
@@ -21,6 +22,10 @@ export type ShareState = {
   parts: SnapshotPart[];
 };
 
+export function sanitizeBudgetDigits(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
 export function serializeShareQuery(
   state: ShareState,
   locale: Locale = "en",
@@ -33,14 +38,20 @@ export function serializeShareQuery(
   if (!state.flea) params.set("flea", "0");
   if (state.includeQuestLocked) params.set("quest", "1");
   if (!state.includeLoot) params.set("loot", "0");
-  const budget = state.budget.trim().replace(/\s/g, "");
+
+  const budget = sanitizeBudgetDigits(state.budget);
   if (budget) params.set("budget", budget);
+
   const digits = GUN_TRADERS.map((name) => String(state.traders[name])).join("");
   if (digits !== "4".repeat(GUN_TRADERS.length)) params.set("t", digits);
-  if (state.parts.length) {
+
+  if (state.parts.length > 0) {
     params.set(
       "p",
-      state.parts.map((part) => `${part.slotId}~${part.itemId}`).join(","),
+      state.parts
+        .slice(0, MAX_SNAPSHOT_PARTS)
+        .map((part) => `${part.slotId}~${part.itemId}`)
+        .join(","),
     );
   }
   if (locale === "fr") params.set("lang", "fr");
@@ -49,7 +60,7 @@ export function serializeShareQuery(
 
 export function parseShareQuery(params: URLSearchParams): Partial<ShareState> {
   const parsed: Partial<ShareState> = {};
-  const weaponId = params.get("w");
+  const weaponId = params.get("w")?.trim();
   if (weaponId) parsed.weaponId = weaponId;
 
   const objective = params.get("obj");
@@ -68,8 +79,11 @@ export function parseShareQuery(params: URLSearchParams): Partial<ShareState> {
   if (params.get("quest") === "1") parsed.includeQuestLocked = true;
   if (params.get("loot") === "0") parsed.includeLoot = false;
 
-  const budget = params.get("budget");
-  if (budget) parsed.budget = budget;
+  const rawBudget = params.get("budget");
+  if (rawBudget) {
+    const budget = sanitizeBudgetDigits(rawBudget);
+    if (budget) parsed.budget = budget;
+  }
 
   const traderDigits = params.get("t");
   if (
@@ -88,6 +102,7 @@ export function parseShareQuery(params: URLSearchParams): Partial<ShareState> {
   if (packed) {
     const parts: SnapshotPart[] = [];
     for (const token of packed.split(",")) {
+      if (parts.length >= MAX_SNAPSHOT_PARTS) break;
       const sep = token.indexOf("~");
       if (sep <= 0 || sep === token.length - 1) continue;
       parts.push({
@@ -95,7 +110,7 @@ export function parseShareQuery(params: URLSearchParams): Partial<ShareState> {
         itemId: token.slice(sep + 1),
       });
     }
-    if (parts.length) parsed.parts = parts;
+    if (parts.length > 0) parsed.parts = parts;
   }
 
   return parsed;

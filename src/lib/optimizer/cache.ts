@@ -1,12 +1,10 @@
-import type { OptimizeConstraints } from "../tarkov/types";
-import type { OptimizeResult } from "./optimize";
+import { GUN_TRADERS, type OptimizeConstraints } from "../tarkov/types";
+import type { OptimizeResult } from "./types";
 
-type Entry = {
-  result: OptimizeResult;
-};
+const MAX_CACHE_ENTRIES = 256;
 
 let catalogStamp = "";
-const memory = new Map<string, Entry>();
+const memory = new Map<string, OptimizeResult>();
 
 export function cachedOptimize(
   catalogFetchedAt: string,
@@ -22,11 +20,25 @@ export function cachedOptimize(
 
   const key = cacheKey(weaponId, constraints, locale);
   const hit = memory.get(key);
-  if (hit) return hit.result;
+  if (hit) {
+    // Refresh insertion order for LRU eviction.
+    memory.delete(key);
+    memory.set(key, hit);
+    return hit;
+  }
 
   const result = compute();
-  memory.set(key, { result });
+  if (memory.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = memory.keys().next().value;
+    if (oldestKey !== undefined) memory.delete(oldestKey);
+  }
+  memory.set(key, result);
   return result;
+}
+
+export function clearOptimizeCache(): void {
+  memory.clear();
+  catalogStamp = "";
 }
 
 function cacheKey(
@@ -34,17 +46,18 @@ function cacheKey(
   constraints: OptimizeConstraints,
   locale: string,
 ): string {
-  return JSON.stringify({
-    v: 6,
+  const traders = GUN_TRADERS.map((name) => constraints.traders[name] ?? 4).join("");
+  return JSON.stringify([
+    7,
     locale,
     weaponId,
-    objective: constraints.objective,
-    flea: constraints.flea,
-    budget: constraints.budget,
-    includeQuestLocked: constraints.includeQuestLocked,
-    includeLoot: constraints.includeLoot,
-    requireSuppressor: constraints.requireSuppressor,
-    magazineClass: constraints.magazineClass,
-    traders: constraints.traders,
-  });
+    constraints.objective,
+    constraints.flea,
+    constraints.budget,
+    constraints.includeQuestLocked,
+    constraints.includeLoot,
+    constraints.requireSuppressor,
+    constraints.magazineClass,
+    traders,
+  ]);
 }

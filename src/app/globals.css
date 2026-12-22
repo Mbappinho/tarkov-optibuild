@@ -1,136 +1,132 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: dark;
+  accent-color: #d49a45;
+  caret-color: #d49a45;
+}
+
 @theme {
-  --color-ink: #0d0f0d;
-  --color-panel: #151917;
-  --color-panel-raised: #1b211d;
-  --color-line: rgb(190 200 180 / 0.14);
-  --color-line-strong: rgb(190 200 180 / 0.28);
-  --color-fog: #e3e5dd;
-  --color-muted: #8a9087;
-  --color-signal: #d08c46;
-  --color-signal-deep: #5c3d1e;
-  --color-olive: #7fa653;
-  --color-olive-deep: #2c3a20;
-  --color-danger: #c4483c;
-  --color-danger-deep: #4a1d18;
-  --color-background: var(--color-ink);
-  --color-foreground: var(--color-fog);
-  --font-display: var(--font-rajdhani), "Arial Narrow", Arial, sans-serif;
-  --font-mono: var(--font-jetbrains), "Courier New", monospace;
+  --color-canvas: #0b0c0d;
+  --color-surface: #111315;
+  --color-surface-raised: #171a1d;
+  --color-surface-hover: #1e2226;
+  --color-recessed: #0d0f11;
+
+  --color-border: #25282c;
+  --color-border-strong: #35393f;
+
+  --color-ink-primary: #eceae4;
+  --color-ink-secondary: #a8a6a0;
+  --color-ink-muted: #8a8882;
+
+  --color-brass: #d49a45;
+  --color-brass-hover: #e2ab59;
+  --color-brass-soft: rgb(212 154 69 / 0.14);
+  --color-brass-ink: #0c0a07;
+
+  --color-sage: #86b36c;
+  --color-sage-soft: rgb(134 179 108 / 0.14);
+
+  --color-rust: #e27a6b;
+  --color-rust-soft: rgb(226 122 107 / 0.16);
+
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-ink-primary);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
 body {
-  background-color: var(--color-ink);
-  background-image:
-    radial-gradient(1200px 600px at 50% -20%, rgb(208 140 70 / 0.05), transparent),
-    linear-gradient(rgb(190 200 180 / 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(190 200 180 / 0.03) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    40px 40px,
-    40px 40px;
-  color: var(--color-fog);
-  font-family: var(--font-display);
+  background-color: var(--color-canvas);
+  color: var(--color-ink-primary);
+  font-family: var(--font-sans);
 }
 
 ::selection {
-  background: var(--color-signal-deep);
-  color: var(--color-fog);
+  background: rgb(212 154 69 / 0.3);
+  color: var(--color-ink-primary);
 }
 
-/* Coin chanfreiné — le motif du design system. */
-.chamfer {
-  clip-path: polygon(
-    10px 0,
-    100% 0,
-    100% calc(100% - 10px),
-    calc(100% - 10px) 100%,
-    0 100%,
-    0 10px
-  );
+/* Flat pewter backing so dark Tarkov gun and mod silhouettes read clearly. */
+.weapon-plate {
+  background-color: #22262b;
+  border: 1px solid #32373e;
 }
 
-.chamfer-sm {
-  clip-path: polygon(
-    6px 0,
-    100% 0,
-    100% calc(100% - 6px),
-    calc(100% - 6px) 100%,
-    0 100%,
-    0 6px
-  );
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Panneau technique : fond mat + bordure cheveux + chanfrein. */
-.hud-panel {
-  background: var(--color-panel);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-
-.hud-panel-raised {
-  background: var(--color-panel-raised);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-
-/* Crochets de réticule sur l'élément actif / sélectionné. */
-.corner-brackets {
-  position: relative;
-}
-
-.corner-brackets::before,
-.corner-brackets::after {
-  content: "";
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  pointer-events: none;
-}
-
-.corner-brackets::before {
-  top: 0;
-  left: 0;
-  border-top: 1px solid var(--color-signal);
-  border-left: 1px solid var(--color-signal);
-}
-
-.corner-brackets::after {
-  bottom: 0;
-  right: 0;
-  border-bottom: 1px solid var(--color-signal);
-  border-right: 1px solid var(--color-signal);
-}
-
-/* Micro-label de fiche technique. */
-.hud-label {
-  font-family: var(--font-display);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-
-.hud-scroll {
+.workbench-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-line-strong) transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
 }
 
-.hud-scroll::-webkit-scrollbar {
+.workbench-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.hud-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-line-strong);
+.workbench-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 999px;
 }
 
-.hud-scroll::-webkit-scrollbar-track {
+.workbench-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-:where(a, button, input, [tabindex]):focus-visible {
-  outline: 1px solid var(--color-signal);
+dialog.feedback-dialog {
+  margin: auto;
+  padding: 0;
+  background: var(--color-surface);
+  color: var(--color-ink-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+dialog.feedback-dialog::backdrop {
+  background: rgb(5 6 7 / 0.72);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes indeterminate-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
+.animate-indeterminate {
+  animation: indeterminate-bar 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-skeleton {
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-brass);
   outline-offset: 2px;
 }
 
@@ -138,7 +134,9 @@ body {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

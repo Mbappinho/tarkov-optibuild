@@ -6,12 +6,13 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
-  detectLocale,
   LOCALE_STORAGE_KEY,
+  readStoredLocale,
+  writeStoredLocale,
   type Locale,
 } from "@/lib/i18n/locale";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -27,21 +28,50 @@ type I18nValue = {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
+const listeners = new Set<() => void>();
+
+function notifyLocaleChange(): void {
+  for (const listener of listeners) listener();
+}
+
+function subscribeLocale(onStoreChange: () => void): () => void {
+  listeners.add(onStoreChange);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === LOCALE_STORAGE_KEY || event.key === null) {
+      onStoreChange();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(onStoreChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function emptySubscribe(): () => void {
+  return () => {};
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
-  const [ready, setReady] = useState(false);
+  const locale = useSyncExternalStore<Locale>(
+    subscribeLocale,
+    readStoredLocale,
+    () => "en",
+  );
+  const ready = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
-    const next = detectLocale();
-    setLocaleState(next);
-    document.documentElement.lang = next;
-    setReady(true);
-  }, []);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    writeStoredLocale(next);
     document.documentElement.lang = next;
+    notifyLocaleChange();
   }, []);
 
   const t = useCallback(

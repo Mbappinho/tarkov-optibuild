@@ -1,30 +1,31 @@
-import { magazineFlags } from "../optimizer/magazine";
 import { parseLocale, type Locale } from "../i18n/locale";
 import { JSON_PATHS, fetchTarkovJson } from "./json-client";
-import type {
-  Catalog,
-  CatalogItem,
-  ItemOffer,
-  ItemSlot,
-  TraderName,
+import { weaponMagazineFlags } from "./magazine-rules";
+import {
+  TRADER_NAME_SET,
+  type Catalog,
+  type CatalogItem,
+  type ItemOffer,
+  type ItemSlot,
+  type TraderName,
 } from "./types";
 
-type LocaleMap = Record<string, string>;
+export type LocaleMap = Record<string, string>;
 
-type RawTrader = {
+export type RawTrader = {
   id: string;
   name?: string;
   normalizedName?: string;
 };
 
-type RawBuyFromTrader = {
+export type RawBuyFromTrader = {
   trader?: string;
   priceRUB?: number | null;
   minTraderLevel?: number | null;
   taskUnlock?: string | { id: string } | null;
 };
 
-type RawSlot = {
+export type RawSlot = {
   id: string;
   name?: string;
   nameId?: string;
@@ -37,7 +38,7 @@ type RawSlot = {
   } | null;
 };
 
-type RawProperties = {
+export type RawProperties = {
   propertiesType?: string | null;
   recoilVertical?: number | null;
   recoilHorizontal?: number | null;
@@ -52,13 +53,7 @@ type RawProperties = {
   slots?: RawSlot[] | null;
 } | null;
 
-const PLAYER_CHOICE_PROPERTY_TYPES = new Set([
-  "ItemPropertiesMagazine",
-  "ItemPropertiesScope",
-  "ItemPropertiesNightVision",
-]);
-
-type RawItem = {
+export type RawItem = {
   id: string;
   name?: string | null;
   shortName?: string | null;
@@ -89,36 +84,52 @@ type LocalePayload = {
   data?: LocaleMap;
 };
 
-const TRADER_NAMES = new Set<TraderName>([
-  "prapor",
-  "therapist",
-  "skier",
-  "peacekeeper",
-  "mechanic",
-  "ragman",
-  "jaeger",
+const PLAYER_CHOICE_PROPERTY_TYPES = new Set([
+  "ItemPropertiesMagazine",
+  "ItemPropertiesScope",
+  "ItemPropertiesNightVision",
 ]);
 
 const CATALOG_TTL_MS = 60 * 60 * 1000;
 
-type RawBundle = {
-  itemsPayload: ItemsPayload;
-  tradersPayload: TradersPayload;
+export type RawBundle = {
+  fetchedAt: string;
+  items: RawItem[];
+  tradersById: Map<string, TraderName | string>;
   localeFr: LocaleMap;
   localeEn: LocaleMap;
 };
 
-let rawCache: { expiresAt: number; bundle: RawBundle } | null = null;
-let rawInflight: Promise<RawBundle> | null = null;
-const catalogs = new Map<Locale, Catalog>();
-const catalogInflight = new Map<Locale, Promise<Catalog>>();
+type CatalogCacheState = {
+  rawCache: { expiresAt: number; bundle: RawBundle } | null;
+  rawInflight: Promise<RawBundle> | null;
+  catalogs: Map<Locale, Catalog>;
+  catalogInflight: Map<Locale, Promise<Catalog>>;
+};
+
+const globalCacheHost = globalThis as typeof globalThis & {
+  __tarkovOptibuildCatalogCache?: CatalogCacheState;
+};
+
+function cacheState(): CatalogCacheState {
+  if (!globalCacheHost.__tarkovOptibuildCatalogCache) {
+    globalCacheHost.__tarkovOptibuildCatalogCache = {
+      rawCache: null,
+      rawInflight: null,
+      catalogs: new Map(),
+      catalogInflight: new Map(),
+    };
+  }
+  return globalCacheHost.__tarkovOptibuildCatalogCache;
+}
 
 function asIdList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const ids: string[] = [];
   for (const entry of value) {
-    if (typeof entry === "string" && entry) ids.push(entry);
-    else if (entry && typeof entry === "object" && "id" in entry) {
+    if (typeof entry === "string" && entry) {
+      ids.push(entry);
+    } else if (entry && typeof entry === "object" && "id" in entry) {
       const id = (entry as { id?: unknown }).id;
       if (typeof id === "string" && id) ids.push(id);
     }
@@ -150,12 +161,24 @@ function thermoMultiplier(value: number | null | undefined): number {
   return value;
 }
 
-function recoilPercent(raw: RawItem): number {
-  if (raw.recoilModifier != null) return Number(raw.recoilModifier);
+export function recoilPercent(raw: Pick<RawItem, "recoilModifier" | "properties">): number {
+  if (raw.recoilModifier != null) {
+    const topLevel = Number(raw.recoilModifier);
+    return Number.isFinite(topLevel) ? topLevel : 0;
+  }
   const nested = raw.properties?.recoilModifier ?? raw.properties?.recoil;
   if (nested == null) return 0;
   const value = Number(nested);
-  return Math.abs(value) <= 1 ? value * 100 : value;
+  if (!Number.isFinite(value)) return 0;
+  // Properties sometimes store fractions (e.g. -0.12 for -12%). Keep integers like -1 as -1%.
+  return Math.abs(value) < 1 && value !== 0 ? value * 100 : value;
+}
+
+function isRelevantRawItem(raw: RawItem): boolean {
+  if (!raw?.id) return false;
+  const types = raw.types ?? [];
+  if (types.includes("preset")) return false;
+  return types.includes("gun") || types.includes("mods");
 }
 
 function mapSlot(raw: RawSlot, locales: LocaleMap[]): ItemSlot {
@@ -174,19 +197,25 @@ function mapSlot(raw: RawSlot, locales: LocaleMap[]): ItemSlot {
 
 function mapOffers(
   raw: RawItem,
-  traderById: Map<string, TraderName | string>,
+  tradersById: Map<string, TraderName | string>,
 ): ItemOffer[] {
   const offers: ItemOffer[] = [];
 
   for (const entry of raw.buyFromTrader ?? []) {
-    if (entry.priceRUB == null || !entry.trader) continue;
-    const mapped = traderById.get(entry.trader);
+    if (
+      entry.priceRUB == null ||
+      !Number.isFinite(entry.priceRUB) ||
+      entry.priceRUB < 0 ||
+      !entry.trader
+    ) {
+      continue;
+    }
+    const mapped = tradersById.get(entry.trader);
     const trader =
-      mapped && TRADER_NAMES.has(mapped as TraderName)
+      mapped && TRADER_NAME_SET.has(mapped as TraderName)
         ? (mapped as TraderName)
         : null;
-    const vendor =
-      trader ?? (typeof mapped === "string" ? mapped : "Trader");
+    const vendor = trader ?? (typeof mapped === "string" ? mapped : "Trader");
     offers.push({
       priceRub: entry.priceRUB,
       vendor,
@@ -197,7 +226,7 @@ function mapOffers(
     });
   }
 
-  if (raw.avg24hPrice && raw.avg24hPrice > 0) {
+  if (raw.avg24hPrice != null && Number.isFinite(raw.avg24hPrice) && raw.avg24hPrice > 0) {
     offers.push({
       priceRub: raw.avg24hPrice,
       vendor: "Flea",
@@ -211,18 +240,15 @@ function mapOffers(
   return offers;
 }
 
-function mapItem(
+export function mapRawItem(
   raw: RawItem,
   locales: LocaleMap[],
-  traderById: Map<string, TraderName | string>,
+  tradersById: Map<string, TraderName | string>,
 ): CatalogItem | null {
-  if (!raw.id) return null;
+  if (!isRelevantRawItem(raw)) return null;
   const types = raw.types ?? [];
-  if (types.includes("preset")) return null;
-
   const isWeapon = types.includes("gun");
-  const isMod = types.includes("mods");
-  if (!isWeapon && !isMod) return null;
+  const isMagazine = raw.properties?.propertiesType === "ItemPropertiesMagazine";
 
   const name = localize(locales, raw.name ?? `${raw.id} Name`, raw.id);
   const shortName = localize(
@@ -230,6 +256,10 @@ function mapItem(
     raw.shortName ?? `${raw.id} ShortName`,
     name,
   );
+  const avg24hPrice =
+    raw.avg24hPrice != null && Number.isFinite(raw.avg24hPrice) && raw.avg24hPrice > 0
+      ? raw.avg24hPrice
+      : null;
 
   return {
     id: raw.id,
@@ -241,44 +271,35 @@ function mapItem(
     ergonomicsModifier: isWeapon
       ? 0
       : Number(raw.properties?.ergonomics ?? raw.ergonomicsModifier ?? 0),
-    baseRecoilVertical: isWeapon
-      ? Number(raw.properties?.recoilVertical ?? 0)
-      : 0,
-    baseRecoilHorizontal: isWeapon
-      ? Number(raw.properties?.recoilHorizontal ?? 0)
-      : 0,
+    baseRecoilVertical: isWeapon ? Number(raw.properties?.recoilVertical ?? 0) : 0,
+    baseRecoilHorizontal: isWeapon ? Number(raw.properties?.recoilHorizontal ?? 0) : 0,
     baseErgonomics: isWeapon ? Number(raw.properties?.ergonomics ?? 0) : 0,
     heatFactor: isWeapon ? 1 : thermoMultiplier(raw.properties?.heatFactor),
-    coolingFactor: isWeapon
-      ? 1
-      : thermoMultiplier(raw.properties?.coolingFactor),
+    coolingFactor: isWeapon ? 1 : thermoMultiplier(raw.properties?.coolingFactor),
     weight: Number(raw.weight ?? 0),
     categoryIds: asIdList(raw.categories),
     conflictingItemIds: asIdList(raw.conflictingItems),
     conflictingSlotIds: raw.conflictingSlotIds ?? [],
     slots: (raw.properties?.slots ?? []).map((slot) => mapSlot(slot, locales)),
-    offers: mapOffers(raw, traderById),
-    avg24hPrice: raw.avg24hPrice ?? null,
+    offers: mapOffers(raw, tradersById),
+    avg24hPrice,
     excludeFromAutoBuild: PLAYER_CHOICE_PROPERTY_TYPES.has(
       raw.properties?.propertiesType ?? "",
     ),
     isSuppressor: types.includes("suppressor"),
-    magazineCapacity:
-      raw.properties?.propertiesType === "ItemPropertiesMagazine"
-        ? Number(raw.properties.capacity ?? 0)
-        : 0,
-    magazineLoadModifier:
-      raw.properties?.propertiesType === "ItemPropertiesMagazine"
-        ? Number(raw.properties.loadModifier ?? 0)
-        : 0,
-    magazineCheckModifier:
-      raw.properties?.propertiesType === "ItemPropertiesMagazine"
-        ? Number(raw.properties.ammoCheckModifier ?? 0)
-        : 0,
+    magazineCapacity: isMagazine ? Number(raw.properties?.capacity ?? 0) : 0,
+    magazineLoadModifier: isMagazine ? Number(raw.properties?.loadModifier ?? 0) : 0,
+    magazineCheckModifier: isMagazine
+      ? Number(raw.properties?.ammoCheckModifier ?? 0)
+      : 0,
   };
 }
 
-function indexCatalog(items: CatalogItem[], locale: Locale): Catalog {
+export function indexCatalog(
+  items: CatalogItem[],
+  locale: Locale,
+  fetchedAt = new Date().toISOString(),
+): Catalog {
   const map = new Map<string, CatalogItem>();
   for (const item of items) map.set(item.id, item);
 
@@ -291,21 +312,31 @@ function indexCatalog(items: CatalogItem[], locale: Locale): Catalog {
     }
   }
 
+  // Symmetrize conflicts in O(E) using sets before writing arrays back.
+  const symmetricConflicts = new Map<string, Set<string>>();
   for (const item of map.values()) {
-    const extra = new Set(item.conflictingItemIds);
-    for (const otherId of item.conflictingItemIds) {
-      const other = map.get(otherId);
-      if (!other) continue;
-      if (!other.conflictingItemIds.includes(item.id)) {
-        other.conflictingItemIds.push(item.id);
-      }
-      extra.add(otherId);
+    let set = symmetricConflicts.get(item.id);
+    if (!set) {
+      set = new Set();
+      symmetricConflicts.set(item.id, set);
     }
-    item.conflictingItemIds = [...extra];
+    for (const otherId of item.conflictingItemIds) {
+      set.add(otherId);
+      if (!map.has(otherId)) continue;
+      let otherSet = symmetricConflicts.get(otherId);
+      if (!otherSet) {
+        otherSet = new Set();
+        symmetricConflicts.set(otherId, otherSet);
+      }
+      otherSet.add(item.id);
+    }
+  }
+  for (const item of map.values()) {
+    item.conflictingItemIds = [...(symmetricConflicts.get(item.id) ?? [])];
   }
 
   const catalog: Catalog = {
-    fetchedAt: new Date().toISOString(),
+    fetchedAt,
     items: map,
     itemsByCategory,
     weapons: [],
@@ -314,7 +345,7 @@ function indexCatalog(items: CatalogItem[], locale: Locale): Catalog {
   catalog.weapons = [...map.values()]
     .filter((item) => item.isWeapon)
     .map((item) => {
-      const flags = magazineFlags(catalog, item);
+      const flags = weaponMagazineFlags(catalog, item);
       return {
         id: item.id,
         name: item.name,
@@ -338,69 +369,111 @@ function traderIndex(payload: TradersPayload): Map<string, TraderName | string> 
   return map;
 }
 
-async function loadRawBundle(): Promise<RawBundle> {
-  if (rawCache && rawCache.expiresAt > Date.now()) return rawCache.bundle;
-  if (rawInflight) return rawInflight;
+export function buildCatalogFromBundle(bundle: RawBundle, locale: Locale): Catalog {
+  const locales =
+    locale === "en"
+      ? [bundle.localeEn, bundle.localeFr]
+      : [bundle.localeFr, bundle.localeEn];
+  const mapped: CatalogItem[] = [];
 
-  rawInflight = Promise.all([
+  for (const raw of bundle.items) {
+    const item = mapRawItem(raw, locales, bundle.tradersById);
+    if (item) mapped.push(item);
+  }
+
+  return indexCatalog(mapped, locale, bundle.fetchedAt);
+}
+
+async function loadRawBundle(): Promise<RawBundle> {
+  const state = cacheState();
+  if (state.rawCache && state.rawCache.expiresAt > Date.now()) {
+    return state.rawCache.bundle;
+  }
+  if (state.rawInflight) return state.rawInflight;
+
+  state.rawInflight = Promise.all([
     fetchTarkovJson<ItemsPayload>(JSON_PATHS.items),
     fetchTarkovJson<TradersPayload>(JSON_PATHS.traders),
     fetchTarkovJson<LocalePayload>(JSON_PATHS.localeFr),
     fetchTarkovJson<LocalePayload>(JSON_PATHS.localeEn),
   ])
     .then(([itemsPayload, tradersPayload, localeFr, localeEn]) => {
+      // Retain only gun/mod entries in RAM instead of the entire ~17MB dump.
+      const items = Object.values(itemsPayload.data?.items ?? {}).filter(
+        isRelevantRawItem,
+      );
       const bundle: RawBundle = {
-        itemsPayload,
-        tradersPayload,
+        fetchedAt: new Date().toISOString(),
+        items,
+        tradersById: traderIndex(tradersPayload),
         localeFr: localeFr.data ?? {},
         localeEn: localeEn.data ?? {},
       };
-      rawCache = { bundle, expiresAt: Date.now() + CATALOG_TTL_MS };
-      catalogs.clear();
+      state.rawCache = { bundle, expiresAt: Date.now() + CATALOG_TTL_MS };
+      state.catalogs.clear();
       return bundle;
     })
     .finally(() => {
-      rawInflight = null;
+      state.rawInflight = null;
     });
 
-  return rawInflight;
-}
-
-function buildCatalog(bundle: RawBundle, locale: Locale): Catalog {
-  const locales =
-    locale === "en"
-      ? [bundle.localeEn, bundle.localeFr]
-      : [bundle.localeFr, bundle.localeEn];
-  const traders = traderIndex(bundle.tradersPayload);
-  const mapped: CatalogItem[] = [];
-
-  for (const raw of Object.values(bundle.itemsPayload.data?.items ?? {})) {
-    const item = mapItem(raw, locales, traders);
-    if (item) mapped.push(item);
-  }
-
-  return indexCatalog(mapped, locale);
+  return state.rawInflight;
 }
 
 export async function getCatalog(locale: Locale | string = "en"): Promise<Catalog> {
+  const state = cacheState();
   const lang = parseLocale(locale);
-  const cached = catalogs.get(lang);
-  if (cached && rawCache && rawCache.expiresAt > Date.now()) return cached;
+  const cached = state.catalogs.get(lang);
+  if (cached && state.rawCache && state.rawCache.expiresAt > Date.now()) {
+    return cached;
+  }
 
-  const pending = catalogInflight.get(lang);
+  const pending = state.catalogInflight.get(lang);
   if (pending) return pending;
 
-  const work = loadRawBundle().then((bundle) => {
-    const existing = catalogs.get(lang);
-    if (existing && rawCache && rawCache.expiresAt > Date.now()) return existing;
-    const catalog = buildCatalog(bundle, lang);
-    catalogs.set(lang, catalog);
-    return catalog;
-  }).finally(() => {
-    catalogInflight.delete(lang);
-  });
-  catalogInflight.set(lang, work);
+  const work = loadRawBundle()
+    .then((bundle) => {
+      const existing = state.catalogs.get(lang);
+      if (existing && state.rawCache && state.rawCache.expiresAt > Date.now()) {
+        return existing;
+      }
+      const catalog = buildCatalogFromBundle(bundle, lang);
+      state.catalogs.set(lang, catalog);
+      return catalog;
+    })
+    .finally(() => {
+      state.catalogInflight.delete(lang);
+    });
+
+  state.catalogInflight.set(lang, work);
   return work;
+}
+
+export async function findWeaponForEmbed(
+  weaponId: string | null,
+  lang: string,
+): Promise<{ name: string; shortName: string; iconLink: string | null } | null> {
+  if (!weaponId) return null;
+  try {
+    const catalog = await getCatalog(parseLocale(lang));
+    const summary = catalog.weapons.find((weapon) => weapon.id === weaponId);
+    if (summary) {
+      return {
+        name: summary.name,
+        shortName: summary.shortName,
+        iconLink: summary.iconLink,
+      };
+    }
+    const item = catalog.items.get(weaponId);
+    if (!item || !item.isWeapon) return null;
+    return {
+      name: item.name,
+      shortName: item.shortName,
+      iconLink: item.iconLink,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function catalogStats(catalog: Catalog) {

@@ -1,36 +1,35 @@
-import { cheapestOffer } from "./availability";
+import { isReceiverSlot, isScopeSlot, resolveSlotItems } from "../tarkov/slots";
 import type {
   Catalog,
   CatalogItem,
   ItemSlot,
   OptimizeConstraints,
 } from "../tarkov/types";
-import { resolveSlotItems } from "./slots";
+import { cheapestOffer } from "./availability";
+import type { SnapshotPart } from "./types";
 
-/** En dessous, c’est un rail de carry handle (M16A1E1 / A2 : ~6 viseurs). */
+/** Below this count, the receiver has a restricted carry-handle rail (M16A1E1 / A2). */
 export const MIN_PROPER_OPTIC_OPTIONS = 15;
 
-const opticCountCache = new WeakMap<CatalogItem, number>();
+const opticCountByCatalog = new WeakMap<Catalog, WeakMap<CatalogItem, number>>();
 
-export function isReceiverSlot(slot: ItemSlot): boolean {
-  const id = slot.nameId.toLowerCase();
-  return id.includes("reciever") || id.includes("receiver");
-}
-
-function isScopeSlot(slot: ItemSlot): boolean {
-  const id = slot.nameId.toLowerCase();
-  return id === "mod_scope" || id.startsWith("mod_scope_");
-}
+export { isReceiverSlot };
 
 export function opticOptionCount(item: CatalogItem, catalog: Catalog): number {
-  const cached = opticCountCache.get(item);
+  let byItem = opticCountByCatalog.get(catalog);
+  if (!byItem) {
+    byItem = new WeakMap();
+    opticCountByCatalog.set(catalog, byItem);
+  }
+  const cached = byItem.get(item);
   if (cached != null) return cached;
+
   let total = 0;
   for (const slot of item.slots) {
     if (!isScopeSlot(slot)) continue;
     total += resolveSlotItems(slot, catalog).length;
   }
-  opticCountCache.set(item, total);
+  byItem.set(item, total);
   return total;
 }
 
@@ -41,7 +40,7 @@ export function isOpticReadyReceiver(
   return opticOptionCount(item, catalog) >= MIN_PROPER_OPTIC_OPTIONS;
 }
 
-/** Si un upper picatinny est dans la liste, jette les carry handle. */
+/** Drop carry-handle uppers whenever at least one picatinny receiver is available. */
 export function preferOpticReadyReceivers<T>(
   slot: ItemSlot,
   entries: T[],
@@ -55,13 +54,11 @@ export function preferOpticReadyReceivers<T>(
   return ready.length > 0 ? ready : entries;
 }
 
-type PlacedPart = { slotId: string; itemId: string };
-
-/** Lien figé avec un M16A1E1/A2 : on relance l’opti s’il existe un picatinny achetable. */
+/** Reject frozen links using a carry-handle upper if a picatinny alternative is unlocked. */
 export function snapshotUsesBlockedReceiver(
   catalog: Catalog,
   weaponId: string,
-  placed: PlacedPart[],
+  placed: SnapshotPart[],
   constraints: OptimizeConstraints,
 ): boolean {
   const weapon = catalog.items.get(weaponId);
@@ -71,12 +68,12 @@ export function snapshotUsesBlockedReceiver(
     if (!slot || !isReceiverSlot(slot)) continue;
     const item = catalog.items.get(entry.itemId);
     if (!item || isOpticReadyReceiver(item, catalog)) continue;
-    const availableReady = resolveSlotItems(slot, catalog).filter(
+    const hasReadyAlternative = resolveSlotItems(slot, catalog).some(
       (candidate) =>
         isOpticReadyReceiver(candidate, catalog) &&
-        cheapestOffer(candidate, constraints),
+        cheapestOffer(candidate, constraints) !== null,
     );
-    if (availableReady.length > 0) return true;
+    if (hasReadyAlternative) return true;
   }
   return false;
 }

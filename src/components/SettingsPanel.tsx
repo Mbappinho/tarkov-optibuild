@@ -1,69 +1,57 @@
 "use client";
 
+import type { OptimizerFormState } from "@/hooks/useBuildOptimizer";
+import type { ClipboardStatus } from "@/hooks/useClipboardFeedback";
 import { TRADER_LABELS } from "@/lib/tarkov/defaults";
-import { GUN_TRADERS } from "@/lib/tarkov/types";
-import type {
-  MagazineClass,
-  Objective,
-  TraderLevels,
-  TraderName,
-  WeaponSummary,
+import {
+  GUN_TRADERS,
+  type MagazineClass,
+  type Objective,
+  type TraderName,
+  type WeaponSummary,
 } from "@/lib/tarkov/types";
 import { useI18n } from "./I18nProvider";
-import { Panel, PipStepper, SegmentedControl, Toggle } from "./hud";
+import { PipStepper, SegmentedControl, Toggle } from "./hud";
+import { CheckIcon, CopyIcon, CrosshairIcon, SpinnerIcon } from "./icons";
 
 export function SettingsPanel({
-  objective,
-  onObjectiveChange,
+  form,
   selected,
-  magazineClass,
+  onObjectiveChange,
   onMagazineChange,
-  requireSuppressor,
   onSuppressorChange,
-  flea,
   onFleaChange,
-  includeQuestLocked,
   onQuestLockedChange,
-  includeLoot,
   onLootChange,
-  budgetInput,
   onBudgetChange,
-  traders,
   onTraderChange,
+  onAllTradersChange,
   busy,
-  canOptimize,
   onOptimize,
   copyState,
-  canCopy,
   onCopyLink,
   optError,
 }: {
-  objective: Objective;
-  onObjectiveChange: (objective: Objective) => void;
+  form: OptimizerFormState;
   selected: WeaponSummary | null;
-  magazineClass: MagazineClass;
+  onObjectiveChange: (objective: Objective) => void;
   onMagazineChange: (magazine: MagazineClass) => void;
-  requireSuppressor: boolean;
   onSuppressorChange: (next: boolean) => void;
-  flea: boolean;
   onFleaChange: (next: boolean) => void;
-  includeQuestLocked: boolean;
   onQuestLockedChange: (next: boolean) => void;
-  includeLoot: boolean;
   onLootChange: (next: boolean) => void;
-  budgetInput: string;
   onBudgetChange: (value: string) => void;
-  traders: TraderLevels;
   onTraderChange: (trader: TraderName, level: number) => void;
+  onAllTradersChange: (level: number) => void;
   busy: boolean;
-  canOptimize: boolean;
   onOptimize: () => void;
-  copyState: "idle" | "ok" | "err";
-  canCopy: boolean;
+  copyState: ClipboardStatus;
   onCopyLink: () => void;
   optError: string | null;
 }) {
   const { t } = useI18n();
+  const canSubmit = Boolean(form.weaponId);
+
   const magazineSegments = [];
   if (selected?.hasStdMagazine) {
     magazineSegments.push({
@@ -81,125 +69,197 @@ export function SettingsPanel({
   }
 
   return (
-    <Panel title={t("settings")} bodyClassName="gap-5">
-      <div className="flex flex-col gap-2">
-        <span className="hud-label">{t("objective")}</span>
-        <SegmentedControl
-          segments={[
-            {
-              id: "balanced",
-              label: t("objectiveBalanced"),
-              hint: t("objectiveBalancedHint"),
-            },
-            {
-              id: "recoil",
-              label: t("objectiveRecoil"),
-              hint: t("objectiveRecoilHint"),
-            },
-            {
-              id: "ergonomics",
-              label: t("objectiveErgo"),
-              hint: t("objectiveErgoHint"),
-            },
-          ]}
-          value={objective}
-          onChange={(id) => onObjectiveChange(id as Objective)}
-        />
-      </div>
-
-      {magazineSegments.length ? (
+    <div className="flex min-w-0 flex-col border-t border-border">
+      <div className="flex min-w-0 flex-col gap-5 p-4 pb-6">
         <div className="flex flex-col gap-2">
-          <span className="hud-label">{t("magazine")}</span>
+          <span className="text-xs font-semibold text-ink-secondary">
+            {t("objective")}
+          </span>
           <SegmentedControl
-            segments={magazineSegments}
-            value={magazineClass}
-            onChange={(id) => onMagazineChange(id as MagazineClass)}
+            ariaLabel={t("objective")}
+            segments={[
+              {
+                id: "balanced",
+                label: t("objectiveBalanced"),
+                hint: t("objectiveBalancedHint"),
+              },
+              {
+                id: "recoil",
+                label: t("objectiveRecoil"),
+                hint: t("objectiveRecoilHint"),
+              },
+              {
+                id: "ergonomics",
+                label: t("objectiveErgo"),
+                hint: t("objectiveErgoHint"),
+              },
+            ]}
+            value={form.objective}
+            onChange={(id) => onObjectiveChange(id as Objective)}
           />
         </div>
-      ) : null}
 
-      <div className="flex flex-col gap-3.5 border-t border-line pt-4">
-        <Toggle
-          checked={requireSuppressor}
-          onChange={onSuppressorChange}
-          label={t("suppressor")}
-          hint={requireSuppressor ? t("suppressorOn") : t("suppressorOff")}
-        />
-        <Toggle checked={flea} onChange={onFleaChange} label={t("fleaMarket")} />
-        <Toggle
-          checked={includeQuestLocked}
-          onChange={onQuestLockedChange}
-          label={t("questParts")}
-        />
-        <Toggle
-          checked={includeLoot}
-          onChange={onLootChange}
-          label={t("lootParts")}
-          hint={t("lootHint")}
-        />
-      </div>
+        {magazineSegments.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-ink-secondary">
+              {t("magazine")}
+            </span>
+            <SegmentedControl
+              ariaLabel={t("magazine")}
+              segments={magazineSegments}
+              value={form.magazineClass}
+              onChange={(id) => onMagazineChange(id as MagazineClass)}
+            />
+          </div>
+        ) : null}
 
-      <label className="flex flex-col gap-1.5">
-        <span className="hud-label">{t("budget")}</span>
-        <input
-          value={budgetInput}
-          onChange={(event) => onBudgetChange(event.target.value)}
-          inputMode="numeric"
-          placeholder={t("budgetUnlimited")}
-          className="chamfer-sm hud-panel-raised px-3 py-2 font-mono text-sm text-fog outline-none placeholder:text-muted/60 focus-visible:outline-signal"
-        />
-      </label>
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          <Toggle
+            checked={form.requireSuppressor}
+            onChange={onSuppressorChange}
+            label={t("suppressor")}
+            hint={
+              form.requireSuppressor ? t("suppressorOn") : t("suppressorOff")
+            }
+          />
+          <Toggle
+            checked={form.flea}
+            onChange={onFleaChange}
+            label={t("fleaMarket")}
+          />
+          <Toggle
+            checked={form.includeQuestLocked}
+            onChange={onQuestLockedChange}
+            label={t("questParts")}
+          />
+          <Toggle
+            checked={form.includeLoot}
+            onChange={onLootChange}
+            label={t("lootParts")}
+            hint={t("lootHint")}
+          />
+        </div>
 
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <span className="hud-label">{t("traderLevels")}</span>
-        <div className="grid grid-cols-1 gap-2.5">
-          {GUN_TRADERS.map((trader) => (
-            <div
-              key={trader}
-              className="flex items-center justify-between gap-3"
+        <label className="flex flex-col gap-1.5 border-t border-border pt-4">
+          <span className="text-xs font-semibold text-ink-secondary">
+            {t("budget")}
+          </span>
+          <div className="relative flex items-center">
+            <input
+              type="text"
+              value={form.budgetInput}
+              onChange={(event) => onBudgetChange(event.target.value)}
+              inputMode="numeric"
+              placeholder={t("budgetUnlimited")}
+              className="tabular min-h-10 min-w-0 w-full rounded-md border border-border bg-recessed py-1.5 pr-8 pl-3 font-mono text-base text-ink-primary transition-colors outline-none placeholder:text-ink-muted focus:border-brass sm:text-sm"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 font-mono text-xs text-ink-muted"
             >
-              <span className="text-sm font-semibold tracking-wide text-fog">
-                {TRADER_LABELS[trader]}
-              </span>
-              <PipStepper
-                value={traders[trader]}
-                max={4}
-                onChange={(level) => onTraderChange(trader, level)}
-                levelAria={(level) => t("levelAria", { n: level })}
-              />
+              ₽
+            </span>
+          </div>
+        </label>
+
+        <div className="flex flex-col gap-2.5 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-ink-secondary">
+              {t("traderLevels")}
+            </span>
+            <div
+              role="group"
+              aria-label={`${t("allTradersLabel")} ${t("traderLevels")}`}
+              className="flex items-center gap-0.5"
+            >
+              {[1, 2, 3, 4].map((level) => {
+                const allAtLevel = GUN_TRADERS.every(
+                  (trader) => form.traders[trader] === level,
+                );
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => onAllTradersChange(level)}
+                    aria-pressed={allAtLevel}
+                    className={`min-h-7 min-w-7 rounded-sm px-1.5 font-mono text-xs font-semibold transition-colors ${
+                      allAtLevel
+                        ? "bg-brass-soft text-brass"
+                        : "text-ink-muted hover:bg-surface-hover hover:text-ink-primary"
+                    }`}
+                  >
+                    {level}
+                  </button>
+                );
+              })}
             </div>
-          ))}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            {GUN_TRADERS.map((trader) => (
+              <div
+                key={trader}
+                className="flex min-h-8 items-center justify-between gap-2"
+              >
+                <span className="min-w-0 truncate text-sm text-ink-secondary">
+                  {TRADER_LABELS[trader]}
+                </span>
+                <PipStepper
+                  value={form.traders[trader]}
+                  max={4}
+                  onChange={(level) => onTraderChange(trader, level)}
+                  levelAria={(level) => t("levelAria", { n: level })}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-surface p-4 shadow-[0_-12px_24px_-12px_#0b0c0d]">
         <button
           type="button"
           onClick={onOptimize}
-          disabled={busy || !canOptimize}
-          className="chamfer bg-signal px-4 py-3 text-base font-bold tracking-[0.15em] text-ink uppercase transition-colors hover:bg-fog disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={busy || !canSubmit}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-brass px-4 py-2.5 text-sm font-semibold text-brass-ink transition-colors hover:bg-brass-hover disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-surface-raised disabled:text-ink-muted"
         >
-          {busy ? t("searching") : t("searchCta")}
+          {busy ? (
+            <SpinnerIcon className="h-4 w-4 motion-reduce:animate-none" />
+          ) : (
+            <CrosshairIcon className="h-4 w-4" />
+          )}
+          <span>{busy ? t("searching") : t("searchCta")}</span>
         </button>
+
         <button
           type="button"
           onClick={onCopyLink}
-          disabled={!canCopy}
-          className="chamfer hud-panel-raised px-4 py-2 text-sm font-semibold tracking-[0.12em] text-fog uppercase transition-colors hover:text-signal disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={!canSubmit}
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-raised px-4 py-2 text-xs font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {copyState === "ok"
-            ? t("linkCopied")
-            : copyState === "err"
-              ? t("copyFailed")
-              : t("copyLink")}
+          {copyState === "ok" ? (
+            <CheckIcon className="h-3.5 w-3.5 text-sage" />
+          ) : (
+            <CopyIcon className="h-3.5 w-3.5" />
+          )}
+          <span>
+            {copyState === "ok"
+              ? t("linkCopied")
+              : copyState === "err"
+                ? t("copyFailed")
+                : t("copyLink")}
+          </span>
         </button>
-      </div>
 
-      {optError ? (
-        <p className="chamfer-sm bg-danger-deep/60 px-3 py-2 font-mono text-xs text-danger">
-          {optError}
-        </p>
-      ) : null}
-    </Panel>
+        {optError ? (
+          <p
+            role="alert"
+            className="rounded-md border border-rust/35 bg-rust-soft px-3 py-2 text-xs leading-5 text-rust"
+          >
+            {optError}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }

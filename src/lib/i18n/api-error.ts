@@ -34,6 +34,10 @@ export function mapApiError(payload: {
       return { key: "errNoParts" };
     case "part_not_found":
       return { key: "errPartNotFound" };
+    case "invalid_request":
+      return { key: "errInvalidRequest" };
+    case "invalid_snapshot":
+      return { key: "errInvalidSnapshot" };
     case "optimize_failed":
       return { key: "errOptimize" };
     default:

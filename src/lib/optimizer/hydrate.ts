@@ -1,40 +1,29 @@
-import { cheapestOffer } from "./availability";
-import { buildModdingTree } from "./modding";
-import type { BuildPart, OptimizeResult } from "./optimize";
 import type {
   Catalog,
   CatalogItem,
   ItemSlot,
-  Objective,
   OptimizeConstraints,
 } from "../tarkov/types";
+import { cheapestOffer } from "./availability";
+import { assembleBuildResult } from "./scoring";
+import {
+  OptimizerError,
+  VENDOR_UNAVAILABLE,
+  type BuildPart,
+  type OptimizeResult,
+  type SnapshotPart,
+} from "./types";
 
-const ERGO_CAP = 100;
+export type { SnapshotPart };
 
-export type SnapshotPart = {
-  slotId: string;
-  itemId: string;
-};
-
-function finalRecoil(weapon: CatalogItem, recoilSum: number): number {
-  return Math.max(1, weapon.baseRecoilVertical * (1 + recoilSum / 100));
-}
-
-function effectiveErgo(weapon: CatalogItem, ergoSum: number): number {
-  return Math.min(ERGO_CAP, weapon.baseErgonomics + ergoSum);
-}
-
-function factorToPercent(factor: number): number {
-  return Math.round((factor - 1) * 1000) / 10;
-}
-
-function findSlot(hosts: CatalogItem[], slotId: string): ItemSlot | null {
+function indexSlots(hosts: CatalogItem[]): Map<string, ItemSlot> {
+  const byId = new Map<string, ItemSlot>();
   for (const host of hosts) {
     for (const slot of host.slots) {
-      if (slot.id === slotId) return slot;
+      if (!byId.has(slot.id)) byId.set(slot.id, slot);
     }
   }
-  return null;
+  return byId;
 }
 
 export function hydrateBuild(
@@ -45,13 +34,43 @@ export function hydrateBuild(
 ): OptimizeResult {
   const weapon = catalog.items.get(weaponId);
   if (!weapon || !weapon.isWeapon) {
-    throw new Error("Arme introuvable dans le catalogue");
+    throw new OptimizerError("weapon_not_found", 404, "Weapon not found in catalog");
   }
-  if (!placed.length) {
-    throw new Error("Aucune pièce à figer");
+  if (placed.length === 0) {
+    throw new OptimizerError("no_parts", 400, "No parts provided");
   }
 
-  const hosts: CatalogItem[] = [weapon];
+  // Validate all placed items first and index host slots so part order doesn't matter.
+  const seenSlots = new Set<string>();
+  const resolvedItems: CatalogItem[] = [];
+  for (const entry of placed) {
+    if (seenSlots.has(entry.slotId)) {
+      throw new OptimizerError(
+        "invalid_snapshot",
+        400,
+        `Duplicate slotId: ${entry.slotId}`,
+      );
+    }
+    const item = catalog.items.get(entry.itemId);
+    if (!item) {
+      throw new OptimizerError(
+        "part_not_found",
+        400,
+        `Part not found: ${entry.itemId}`,
+      );
+    }
+    if (item.isWeapon) {
+      throw new OptimizerError(
+        "invalid_snapshot",
+        400,
+        `Weapon item cannot be mounted in a slot: ${entry.itemId}`,
+      );
+    }
+    seenSlots.add(entry.slotId);
+    resolvedItems.push(item);
+  }
+
+  const slotIndex = indexSlots([weapon, ...resolvedItems]);
   const parts: BuildPart[] = [];
   let recoilSum = 0;
   let ergoSum = 0;
@@ -61,19 +80,25 @@ export function hydrateBuild(
   let costRub = 0;
   let hasSuppressor = false;
 
-  for (const entry of placed) {
-    const item = catalog.items.get(entry.itemId);
-    if (!item) {
-      throw new Error(`Pièce introuvable : ${entry.itemId}`);
+  for (let i = 0; i < placed.length; i++) {
+    const entry = placed[i];
+    const item = resolvedItems[i];
+    const slot = slotIndex.get(entry.slotId);
+    if (!slot) {
+      throw new OptimizerError(
+        "invalid_snapshot",
+        400,
+        `Unknown slotId for build: ${entry.slotId}`,
+      );
     }
-    const slot = findSlot(hosts, entry.slotId);
     const offer = cheapestOffer(item, constraints);
     const priceRub = offer?.priceRub ?? 0;
-    const vendor = offer?.label ?? "Indispo";
+    const vendor = offer?.label ?? VENDOR_UNAVAILABLE;
+
     parts.push({
       slotId: entry.slotId,
-      slotName: slot?.name ?? entry.slotId,
-      slotNameId: slot?.nameId ?? entry.slotId,
+      slotName: slot.name,
+      slotNameId: slot.nameId,
       itemId: item.id,
       name: item.name,
       shortName: item.shortName,
@@ -93,35 +118,23 @@ export function hydrateBuild(
     weightKg += item.weight;
     costRub += priceRub;
     if (item.isSuppressor) hasSuppressor = true;
-    hosts.push(item);
   }
 
-  const objective: Objective = constraints.objective;
-
-  return {
-    weaponId: weapon.id,
-    weaponName: weapon.name,
-    weaponShortName: weapon.shortName,
-    iconLink: weapon.iconLink,
-    objective,
+  return assembleBuildResult({
+    catalog,
+    weapon,
+    objective: constraints.objective,
     parts,
-    modding: buildModdingTree(weapon, parts, catalog),
     recoilModifierSum: recoilSum,
     ergonomicsModifierSum: ergoSum,
-    recoilVertical: Math.round(finalRecoil(weapon, recoilSum) * 10) / 10,
-    recoilHorizontal:
-      Math.round(
-        weapon.baseRecoilHorizontal * (1 + recoilSum / 100) * 10,
-      ) / 10,
-    ergonomics: Math.round(effectiveErgo(weapon, ergoSum) * 10) / 10,
-    heatPercent: factorToPercent(heat),
-    coolingPercent: factorToPercent(cool),
-    weightKg: Math.round(weightKg * 1000) / 1000,
+    heat,
+    cool,
+    weightKg,
     hasSuppressor,
     costRub,
     truncated: false,
     snapshot: true,
     nodesVisited: 0,
     elapsedMs: 0,
-  };
+  });
 }

@@ -1,108 +1,137 @@
 "use client";
 
-import { Panel } from "./hud";
-import type { ModdingSlot } from "@/lib/optimizer/modding";
-import { flattenModdingSlots, slotBoardLabel } from "@/lib/optimizer/modding";
+import { useMemo, useState } from "react";
+import {
+  flattenModdingSlots,
+  slotBoardLabel,
+  type ModdingSlot,
+} from "@/lib/optimizer/modding";
 import { useI18n } from "./I18nProvider";
+import { Panel, SegmentedControl } from "./hud";
+
+type SlotFilter = "all" | "installed";
 
 export function ModdingBoard({
-  weaponName,
-  weaponShortName,
-  iconLink,
   tree,
   highlightedSlotId,
   onSelectSlot,
 }: {
-  weaponName: string;
-  weaponShortName: string;
-  iconLink: string | null;
   tree: ModdingSlot[];
   highlightedSlotId: string | null;
   onSelectSlot: (slotId: string | null) => void;
 }) {
   const { t, locale } = useI18n();
-  const cells = flattenModdingSlots(tree);
-  if (!cells.length) return null;
+  const [filter, setFilter] = useState<SlotFilter>("all");
+
+  const allCells = useMemo(() => flattenModdingSlots(tree), [tree]);
+  const installedCount = useMemo(
+    () => allCells.filter((cell) => Boolean(cell.part)).length,
+    [allCells],
+  );
+  const cells = useMemo(
+    () =>
+      filter === "installed"
+        ? allCells.filter((cell) => Boolean(cell.part))
+        : allCells,
+    [allCells, filter],
+  );
+
+  if (allCells.length === 0) return null;
 
   return (
-    <Panel title={t("modding")} bodyClassName="gap-3">
-        <div className="flex items-center gap-3">
-          {iconLink ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={iconLink}
-              alt=""
-              className="h-12 w-12 shrink-0 object-contain"
-            />
-          ) : (
-            <span className="h-12 w-12 shrink-0 bg-panel-raised" />
-          )}
-          <div className="min-w-0">
-            <p className="truncate text-lg font-bold tracking-wide text-fog uppercase">
-              {weaponShortName}
-            </p>
-            <p className="truncate font-mono text-[10px] text-muted">
-              {weaponName}
-            </p>
-          </div>
+    <Panel
+      title={t("modding")}
+      action={
+        <div className="w-48 sm:w-56">
+          <SegmentedControl
+            ariaLabel={t("modding")}
+            compact
+            segments={[
+              {
+                id: "all",
+                label: t("moddingAllSlots", { count: allCells.length }),
+              },
+              {
+                id: "installed",
+                label: t("moddingInstalledOnly", { count: installedCount }),
+              },
+            ]}
+            value={filter}
+            onChange={(id) => setFilter(id as SlotFilter)}
+          />
         </div>
+      }
+    >
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
+        {cells.map((cell) => {
+          const filled = Boolean(cell.part);
+          const active = highlightedSlotId === cell.slotId;
+          const emptyRequired = cell.required && !filled;
+          const label = slotBoardLabel(cell.slotNameId, cell.slotName, locale);
+          const ariaLabel = cell.part
+            ? `${cell.slotName}: ${cell.part.shortName}`
+            : `${cell.slotName}`;
 
-        <div className="flex flex-wrap gap-1.5">
-          {cells.map((cell) => {
-            const filled = Boolean(cell.part);
-            const active = highlightedSlotId === cell.slotId;
-            const emptyRequired = cell.required && !filled;
-            const label = slotBoardLabel(cell.slotNameId, cell.slotName, locale);
-            return (
-              <button
-                key={cell.slotId}
-                type="button"
-                title={
-                  cell.part
-                    ? `${cell.part.shortName} — ${cell.slotName}`
-                    : cell.slotName
-                }
-                aria-pressed={active}
-                onClick={() =>
-                  onSelectSlot(active ? null : cell.slotId)
-                }
-                className={`chamfer-sm relative h-16 w-16 shrink-0 overflow-hidden transition-colors ${
+          return (
+            <button
+              key={cell.path}
+              type="button"
+              aria-label={ariaLabel}
+              aria-pressed={active}
+              disabled={!filled}
+              onClick={() =>
+                onSelectSlot(filled ? (active ? null : cell.slotId) : null)
+              }
+              className={`flex h-24 flex-col justify-between overflow-hidden rounded-md border p-1.5 text-left transition-colors ${
+                active
+                  ? "border-brass bg-brass-soft"
+                  : emptyRequired
+                    ? "border-rust/50 bg-rust-soft"
+                    : filled
+                      ? "weapon-plate hover:border-brass/60"
+                      : "cursor-default border-dashed border-border-strong bg-recessed"
+              }`}
+            >
+              <span
+                className={`truncate font-mono text-[10px] font-semibold ${
                   active
-                    ? "corner-brackets bg-signal-deep/50"
+                    ? "text-brass"
                     : emptyRequired
-                      ? "bg-danger-deep/50"
-                      : "hud-panel-raised hover:bg-panel"
+                      ? "text-rust"
+                      : "text-ink-muted"
                 }`}
               >
+                {label}
+              </span>
+
+              <div className="flex min-h-0 flex-1 items-center justify-center py-0.5">
                 {cell.part?.iconLink ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={cell.part.iconLink}
+                    width={44}
+                    height={44}
                     alt=""
-                    className="h-full w-full object-contain p-0.5"
+                    className="h-11 w-11 object-contain"
                   />
-                ) : (
-                  <span
-                    className={`flex h-full w-full items-center justify-center px-0.5 text-center font-mono text-[8px] leading-3 font-semibold tracking-wide ${
-                      emptyRequired
-                        ? "text-danger"
-                        : cell.part
-                          ? "text-fog"
-                          : "text-muted"
-                    }`}
-                  >
-                    {cell.part ? cell.part.shortName : label}
-                  </span>
-                )}
-                {cell.part?.iconLink ? (
-                  <span className="pointer-events-none absolute top-0.5 right-0.5 max-w-[60px] truncate font-mono text-[8px] font-bold text-fog [text-shadow:0_0_4px_#0d0f0d]">
-                    {cell.part.shortName}
-                  </span>
                 ) : null}
-              </button>
-            );
-          })}
-        </div>
+              </div>
+
+              <span
+                className={`truncate text-center text-[11px] leading-tight font-medium ${
+                  active
+                    ? "text-ink-primary"
+                    : filled
+                      ? "text-ink-secondary"
+                      : "text-ink-muted"
+                }`}
+              >
+                {cell.part ? cell.part.shortName : cell.slotName}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </Panel>
   );
 }

@@ -1,9 +1,13 @@
-import type { CatalogItem, ItemOffer, OptimizeConstraints } from "../tarkov/types";
+import { TRADER_LABELS } from "../tarkov/defaults";
+import type {
+  Catalog,
+  CatalogItem,
+  ItemOffer,
+  OptimizeConstraints,
+} from "../tarkov/types";
+import { VENDOR_FLEA, VENDOR_LOOT, type PricedOffer } from "./types";
 
-export type PricedOffer = {
-  priceRub: number;
-  label: string;
-};
+export type { PricedOffer };
 
 export function cheapestOffer(
   item: CatalogItem,
@@ -22,15 +26,31 @@ export function cheapestOffer(
   }
 
   if (!best && constraints.flea && item.avg24hPrice && item.avg24hPrice > 0) {
-    best = { priceRub: item.avg24hPrice, label: "Flea" };
+    best = { priceRub: item.avg24hPrice, label: VENDOR_FLEA };
   }
 
-  // Pièces loot / hors trader-flea : comme l’éditeur « toutes les pièces ».
+  // Loot / unpriced parts act like the in-game "all parts" preset view when enabled.
   if (!best && constraints.includeLoot) {
-    return { priceRub: 0, label: "Loot" };
+    return { priceRub: 0, label: VENDOR_LOOT };
   }
 
   return best;
+}
+
+export function buildAvailabilityIndex(
+  catalog: Catalog,
+  constraints: OptimizeConstraints,
+): { available: Set<string>; prices: Map<string, PricedOffer> } {
+  const prices = new Map<string, PricedOffer>();
+  const available = new Set<string>();
+  for (const item of catalog.items.values()) {
+    if (item.isWeapon) continue;
+    const offer = cheapestOffer(item, constraints);
+    if (!offer) continue;
+    prices.set(item.id, offer);
+    available.add(item.id);
+  }
+  return { available, prices };
 }
 
 function isOfferUnlocked(
@@ -46,13 +66,9 @@ function isOfferUnlocked(
 }
 
 function offerLabel(offer: ItemOffer): string {
-  if (offer.isFlea) return "Flea";
+  if (offer.isFlea) return VENDOR_FLEA;
   if (offer.trader && offer.minTraderLevel) {
-    return `${capitalize(offer.trader)} LL${offer.minTraderLevel}`;
+    return `${TRADER_LABELS[offer.trader]} LL${offer.minTraderLevel}`;
   }
   return offer.vendor;
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }

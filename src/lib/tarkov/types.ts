@@ -7,7 +7,7 @@ export type TraderName =
   | "ragman"
   | "jaeger";
 
-export const GUN_TRADERS: TraderName[] = [
+export const GUN_TRADERS: readonly TraderName[] = [
   "prapor",
   "skier",
   "peacekeeper",
@@ -16,6 +16,8 @@ export const GUN_TRADERS: TraderName[] = [
   "ragman",
   "therapist",
 ];
+
+export const TRADER_NAME_SET: ReadonlySet<TraderName> = new Set(GUN_TRADERS);
 
 export type Objective = "recoil" | "ergonomics" | "balanced";
 

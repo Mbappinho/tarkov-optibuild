@@ -1,46 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { OptimizerFormState } from "@/hooks/useBuildOptimizer";
+import type { ClipboardStatus } from "@/hooks/useClipboardFeedback";
 import type { OptimizeResult } from "@/lib/optimizer/optimize";
-import { shoppingList } from "@/lib/optimizer/shopping";
 import type { WeaponSummary } from "@/lib/tarkov/types";
+import { BuildPartsList } from "./BuildPartsList";
+import { BuildStatsGrid } from "./BuildStatsGrid";
 import { useI18n } from "./I18nProvider";
 import { ModdingBoard } from "./ModdingBoard";
-import { Panel, StatBar, Tag } from "./hud";
+import { ShoppingListSection } from "./ShoppingListSection";
+import { Tag } from "./hud";
 
-function signed(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return `${rounded > 0 ? "+" : ""}${rounded}`;
-}
+const QUICK_PICK_NAMES = [
+  "M4A1",
+  "HK 416A5",
+  "AK-74N",
+  "RD-704",
+  "Mk47",
+  "SR-25",
+  "SA58",
+  "MDR",
+  "MCX",
+  "MP7A2",
+  "AS VAL",
+  "SVDS",
+  "MP-153",
+  "AKM",
+  "P90",
+  "M1A",
+];
 
-function vendorTone(vendor: string): "signal" | "olive" | "muted" {
-  const lower = vendor.toLowerCase();
-  if (lower.includes("flea")) return "olive";
-  if (lower.includes("loot")) return "muted";
-  return "signal";
-}
-
-function displayVendor(vendor: string, unavailable: string): string {
-  return vendor === "Indispo" ? unavailable : vendor;
+function BuildLoadingSkeleton() {
+  return (
+    <div className="flex flex-col gap-5 p-4 sm:p-6" aria-busy="true">
+      <div className="animate-skeleton motion-reduce:animate-none h-24 rounded-md bg-surface" />
+      <div className="animate-skeleton motion-reduce:animate-none h-24 rounded-md bg-surface" />
+      <div className="animate-skeleton motion-reduce:animate-none h-48 rounded-md bg-surface" />
+      <div className="animate-skeleton motion-reduce:animate-none h-64 rounded-md bg-surface" />
+    </div>
+  );
 }
 
 export function BuildSheet({
+  form,
+  weapons,
+  loadingCatalog,
   result,
   selected,
+  onSelectWeapon,
   busy,
   copyListState,
   onCopyList,
 }: {
+  form: OptimizerFormState;
+  weapons: WeaponSummary[];
+  loadingCatalog: boolean;
   result: OptimizeResult | null;
   selected: WeaponSummary | null;
+  onSelectWeapon: (weapon: WeaponSummary) => void;
   busy: boolean;
-  copyListState: "idle" | "ok" | "err";
+  copyListState: ClipboardStatus;
   onCopyList: () => void;
 }) {
   const { t, numberLocale } = useI18n();
-  const [highlightedSlotId, setHighlightedSlotId] = useState<string | null>(
-    null,
-  );
+  const [highlight, setHighlight] = useState<{
+    result: OptimizeResult;
+    slotId: string;
+  } | null>(null);
+
+  const highlightedSlotId =
+    result && highlight?.result === result ? highlight.slotId : null;
 
   useEffect(() => {
     if (!highlightedSlotId) return;
@@ -48,236 +78,262 @@ export function BuildSheet({
     row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [highlightedSlotId]);
 
-  function formatRub(value: number): string {
-    return `${Math.round(value).toLocaleString(numberLocale)} ₽`;
-  }
+  const formatRub = useCallback(
+    (value: number) => `${Math.round(value).toLocaleString(numberLocale)} ₽`,
+    [numberLocale],
+  );
+
+  const handleSelectSlot = useCallback(
+    (slotId: string | null) => {
+      if (!result || !slotId) {
+        setHighlight(null);
+        return;
+      }
+      setHighlight({ result, slotId });
+    },
+    [result],
+  );
+
+  const quickPickWeapons = useMemo(() => {
+    if (weapons.length === 0) return [];
+    const chosen: WeaponSummary[] = [];
+    const seen = new Set<string>();
+    const nonToy = weapons.filter(
+      (weapon) => !/blicky|toy gun/i.test(`${weapon.shortName} ${weapon.name}`),
+    );
+    const pool = nonToy.length >= 12 ? nonToy : weapons;
+    for (const needle of QUICK_PICK_NAMES) {
+      if (chosen.length >= 12) break;
+      const match = pool.find(
+        (weapon) =>
+          !seen.has(weapon.id) &&
+          weapon.shortName.toLowerCase().includes(needle.toLowerCase()),
+      );
+      if (match) {
+        seen.add(match.id);
+        chosen.push(match);
+      }
+    }
+    for (const weapon of pool) {
+      if (chosen.length >= 12) break;
+      if (seen.has(weapon.id)) continue;
+      seen.add(weapon.id);
+      chosen.push(weapon);
+    }
+    return chosen;
+  }, [weapons]);
+
+  const goalLabel =
+    form.objective === "recoil"
+      ? t("objectiveRecoil")
+      : form.objective === "ergonomics"
+        ? t("objectiveErgo")
+        : t("objectiveBalanced");
 
   if (!result) {
+    if (busy) return <BuildLoadingSkeleton />;
+
+    if (selected) {
+      return (
+        <section className="flex flex-col gap-5 p-4 sm:p-6">
+          <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center">
+            <div className="weapon-plate flex h-20 w-32 shrink-0 items-center justify-center rounded-md p-2">
+              {selected.iconLink ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selected.iconLink}
+                  width={112}
+                  height={64}
+                  alt=""
+                  className="h-full w-full object-contain"
+                />
+              ) : null}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-xs text-ink-muted">
+                {selected.shortName}
+              </p>
+              <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-ink-primary">
+                {selected.name}
+              </h1>
+              <p className="mt-1.5 max-w-3xl text-sm leading-6 text-ink-secondary">
+                {t("sheetHelp")}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold text-ink-secondary">
+              {t("activeSettingsSummary")}:
+            </span>
+            <Tag tone="brass">{goalLabel}</Tag>
+            {form.requireSuppressor ? (
+              <Tag tone="sage">{t("suppressorTag")}</Tag>
+            ) : null}
+            {selected.hasStdMagazine || selected.hasDrumMagazine ? (
+              <Tag>{form.magazineClass === "drum" ? "~60" : "~30"}</Tag>
+            ) : null}
+            {form.flea ? <Tag>{t("fleaMarket")}</Tag> : null}
+            {form.budgetInput.trim() ? (
+              <Tag>
+                {formatRub(Number(form.budgetInput.replace(/\D/g, "")) || 0)}
+              </Tag>
+            ) : null}
+          </div>
+        </section>
+      );
+    }
+
     return (
-      <Panel
-        title={t("sheet")}
-        className="min-h-80"
-        bodyClassName="flex-1 items-center justify-center gap-4 text-center"
-      >
-        <span
-          aria-hidden="true"
-          className="corner-brackets relative flex h-16 w-16 items-center justify-center"
-        >
-          <span className="h-8 w-8 rounded-full border border-line" />
-          <span className="absolute top-1/2 left-1/2 h-px w-16 -translate-x-1/2 -translate-y-1/2 bg-line" />
-          <span className="absolute top-1/2 left-1/2 h-16 w-px -translate-x-1/2 -translate-y-1/2 bg-line" />
-        </span>
-        <p className="text-lg font-bold tracking-[0.15em] text-fog uppercase">
-          {busy
-            ? t("computing")
-            : selected
-              ? t("ready", { name: selected.shortName })
-              : t("waitingTarget")}
-        </p>
-        <p className="max-w-md font-mono text-[11px] leading-5 text-muted">
-          {t("sheetHelp")}
-        </p>
-      </Panel>
+      <section className="flex flex-col gap-5 p-4 sm:p-6">
+        <header className="flex flex-col gap-1.5 border-b border-border pb-4">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-primary">
+            {t("workspaceEmptyTitle")}
+          </h1>
+          <p className="max-w-3xl text-sm leading-6 text-ink-secondary">
+            {t("workspaceEmptyBody")}
+          </p>
+        </header>
+
+        <div className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-ink-primary">
+            {t("quickPickHeading")}
+          </h2>
+
+          {loadingCatalog ? (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 8 }, (_, index) => (
+                <div
+                  key={index}
+                  className="animate-skeleton motion-reduce:animate-none h-28 rounded-md bg-surface"
+                />
+              ))}
+            </div>
+          ) : quickPickWeapons.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+              {quickPickWeapons.map((weapon) => (
+                <button
+                  key={weapon.id}
+                  type="button"
+                  onClick={() => onSelectWeapon(weapon)}
+                  className="flex flex-col overflow-hidden rounded-md border border-border bg-surface text-left transition-colors hover:border-brass/60 hover:bg-surface-raised"
+                >
+                  <span className="flex h-16 w-full items-center justify-center border-b border-border bg-[#22262b] px-3 py-1.5">
+                    {weapon.iconLink ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={weapon.iconLink}
+                        width={128}
+                        height={52}
+                        alt=""
+                        className="h-full w-full object-contain"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5 p-2.5">
+                    <span className="truncate text-sm font-semibold text-ink-primary">
+                      {weapon.shortName}
+                    </span>
+                    <span className="line-clamp-2 text-xs leading-4 text-ink-muted">
+                      {weapon.name}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <ModdingBoard
-        weaponName={result.weaponName}
-        weaponShortName={result.weaponShortName}
-        iconLink={result.iconLink}
-        tree={result.modding}
-        highlightedSlotId={highlightedSlotId}
-        onSelectSlot={setHighlightedSlotId}
-      />
-      <Panel title={t("sheet")} bodyClassName="gap-5">
-      <div className="flex items-start gap-4">
-        {result.iconLink ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={result.iconLink}
-            alt=""
-            className="h-16 w-16 shrink-0 object-contain"
-          />
-        ) : null}
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h3 className="truncate text-2xl leading-7 font-bold tracking-wide text-fog uppercase">
-            {result.weaponName}
-          </h3>
-          <p className="font-mono text-[11px] text-muted">
-            {t("partsCount", {
-              count: result.parts.length,
-              cost: formatRub(result.costRub),
-            }).toUpperCase()}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {result.hasSuppressor ? (
-              <Tag tone="signal">{t("suppressorTag")}</Tag>
-            ) : null}
-            {result.snapshot ? (
-              <Tag tone="olive">{t("frozenBuild")}</Tag>
-            ) : result.truncated ? (
-              <Tag tone="muted">{t("truncated")}</Tag>
-            ) : null}
-          </div>
+    <div className="relative flex flex-col">
+      {busy ? (
+        <div
+          aria-hidden="true"
+          className="sticky top-12 z-20 h-0.5 overflow-hidden bg-transparent"
+        >
+          <div className="animate-indeterminate motion-reduce:animate-none h-full w-1/3 bg-brass" />
         </div>
-      </div>
+      ) : null}
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        <StatBar
-          label={t("recoilV")}
-          value={String(result.recoilVertical)}
-          fraction={result.recoilVertical / 150}
-          tone="danger"
-        />
-        <StatBar
-          label={t("recoilH")}
-          value={String(result.recoilHorizontal)}
-          fraction={result.recoilHorizontal / 150}
-          tone="danger"
-        />
-        <StatBar
-          label={t("ergo")}
-          value={String(result.ergonomics)}
-          fraction={result.ergonomics / 100}
-          tone="olive"
-        />
-        <StatBar
-          label={t("weight")}
-          value={`${result.weightKg.toLocaleString(numberLocale, { maximumFractionDigits: 2 })} kg`}
-          fraction={result.weightKg / 8}
-        />
-        <StatBar
-          label={t("heat")}
-          value={`${result.heatPercent > 0 ? "+" : ""}${result.heatPercent}%`}
-          tone={result.heatPercent > 0 ? "danger" : "olive"}
-        />
-        <StatBar
-          label={t("cooling")}
-          value={`${result.coolingPercent > 0 ? "+" : ""}${result.coolingPercent}%`}
-          tone={result.coolingPercent > 0 ? "olive" : "muted"}
-        />
-      </dl>
-
-      <div className="flex flex-col gap-2">
-        <span className="hud-label">{t("partsLabel")}</span>
-        <ul className="flex flex-col gap-1">
-          {result.parts.map((part) => (
-            <li
-              id={`part-${part.slotId}`}
-              key={`${part.slotId}-${part.itemId}`}
-              className={`chamfer-sm flex items-center gap-3 px-3 py-2 ${
-                highlightedSlotId === part.slotId
-                  ? "corner-brackets bg-signal-deep/40"
-                  : "hud-panel-raised"
-              }`}
-            >
-              {part.iconLink ? (
+      <div
+        className={`flex flex-col transition-opacity duration-200 motion-reduce:transition-none ${
+          busy ? "pointer-events-none opacity-60" : ""
+        }`}
+      >
+        <header className="flex flex-col gap-4 border-b border-border px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="weapon-plate flex h-16 w-24 shrink-0 items-center justify-center rounded-md p-1.5 sm:h-20 sm:w-28">
+              {result.iconLink ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={part.iconLink}
+                  src={result.iconLink}
+                  width={96}
+                  height={64}
                   alt=""
-                  className="h-8 w-8 shrink-0 object-contain"
+                  className="h-full w-full object-contain"
                 />
-              ) : (
-                <span className="h-8 w-8 shrink-0 bg-panel" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold tracking-wide text-fog">
-                  {part.shortName}
-                </p>
-                <p className="truncate font-mono text-[10px] text-muted">
-                  {part.slotName}
-                </p>
+              ) : null}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="font-mono text-xs text-ink-muted">
+                {result.weaponShortName}
+              </p>
+              <h1 className="truncate text-2xl leading-tight font-semibold tracking-tight text-ink-primary">
+                {result.weaponName}
+              </h1>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <Tag tone="brass">{goalLabel}</Tag>
+                {result.hasSuppressor ? (
+                  <Tag tone="sage">{t("suppressorTag")}</Tag>
+                ) : null}
+                {result.snapshot ? (
+                  <Tag tone="sage">{t("frozenBuild")}</Tag>
+                ) : result.truncated ? (
+                  <Tag>{t("truncated")}</Tag>
+                ) : null}
               </div>
-              <div className="hidden shrink-0 text-right font-mono text-[10px] leading-4 text-muted sm:block">
-                <p>
-                  R <span className="text-fog">{signed(part.recoilModifier)}</span>
-                  {" · "}E{" "}
-                  <span className="text-fog">
-                    {signed(part.ergonomicsModifier)}
-                  </span>
-                </p>
-                <p>
-                  {part.weight.toLocaleString(numberLocale, {
-                    maximumFractionDigits: 2,
-                  })}{" "}
-                  kg
-                  {part.heatFactor !== 1
-                    ? ` · CH ${signed(Math.round((part.heatFactor - 1) * 1000) / 10)}%`
-                    : ""}
-                  {part.coolingFactor !== 1
-                    ? ` · RF ${signed(Math.round((part.coolingFactor - 1) * 1000) / 10)}%`
-                    : ""}
-                </p>
-              </div>
-              <div className="flex w-24 shrink-0 flex-col items-end gap-1">
-                <Tag tone={vendorTone(part.vendor)}>
-                  {displayVendor(part.vendor, t("unavailable")) || "—"}
-                </Tag>
-                <span className="font-mono text-[10px] text-fog">
-                  {formatRub(part.priceRub)}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="hud-label">{t("shoppingList")}</span>
-          <button
-            type="button"
-            onClick={onCopyList}
-            className="chamfer-sm hud-panel-raised px-3 py-1.5 font-mono text-[11px] tracking-wider text-fog uppercase transition-colors hover:text-signal"
-          >
-            {copyListState === "ok"
-              ? t("listCopied")
-              : copyListState === "err"
-                ? t("copyFailed")
-                : t("copyList")}
-          </button>
-        </div>
-        {shoppingList(result.parts).map((group) => (
-          <div key={group.vendor} className="flex flex-col gap-1">
-            <p className="font-mono text-[11px] font-semibold tracking-[0.14em] text-signal uppercase">
-              {displayVendor(group.vendor, t("unavailable"))} ·{" "}
-              {formatRub(group.totalRub)}
-            </p>
-            <ul className="flex flex-col gap-0.5">
-              {group.lines.map((line) => (
-                <li
-                  key={`${group.vendor}-${line.slotName}-${line.shortName}`}
-                  className="flex items-baseline gap-2 text-sm"
-                >
-                  <span className="min-w-0 truncate font-semibold tracking-wide text-fog">
-                    {line.shortName}{" "}
-                    <span className="font-mono text-[10px] font-normal text-muted">
-                      ({line.slotName})
-                    </span>
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="flex-1 border-b border-dotted border-line-strong"
-                  />
-                  <span className="shrink-0 font-mono text-xs text-muted">
-                    {formatRub(line.priceRub)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            </div>
           </div>
-        ))}
-        <p className="flex items-baseline justify-between gap-2 border-t border-line pt-3">
-          <span className="hud-label">{t("total")}</span>
-          <span className="font-mono text-lg font-semibold text-fog">
-            {formatRub(result.costRub)}
-          </span>
-        </p>
+
+          <div className="flex shrink-0 flex-col sm:items-end">
+            <span className="text-xs font-medium text-ink-muted">
+              {t("total")}
+            </span>
+            <span className="tabular font-mono text-2xl font-semibold text-brass sm:text-3xl">
+              {formatRub(result.costRub)}
+            </span>
+            <span className="tabular font-mono text-xs text-ink-muted">
+              {result.parts.length} {t("partsMeta")}
+            </span>
+          </div>
+        </header>
+
+        <BuildStatsGrid result={result} />
+
+        <ModdingBoard
+          tree={result.modding}
+          highlightedSlotId={highlightedSlotId}
+          onSelectSlot={handleSelectSlot}
+        />
+
+        <BuildPartsList
+          parts={result.parts}
+          highlightedSlotId={highlightedSlotId}
+          onSelectSlot={handleSelectSlot}
+          formatRub={formatRub}
+        />
+
+        <ShoppingListSection
+          parts={result.parts}
+          costRub={result.costRub}
+          copyListState={copyListState}
+          onCopyList={onCopyList}
+          formatRub={formatRub}
+        />
       </div>
-      </Panel>
     </div>
   );
 }

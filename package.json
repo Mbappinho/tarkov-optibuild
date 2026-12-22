@@ -7,13 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:optimizer": "npx tsx src/lib/optimizer/self-test.ts",
-    "test:live": "npx tsx src/lib/tarkov/live-test.ts",
-    "test:profile": "npx tsx src/lib/optimizer/profile-live.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:optimizer": "tsx --test tests/optimizer.test.ts",
+    "test:live": "tsx src/lib/tarkov/live-test.ts",
+    "test:profile": "tsx src/lib/optimizer/profile-live.ts"
   },
   "dependencies": {
     "next": "16.3.0",
-    "playwright-core": "^1.62.1",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -25,6 +25,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.0",
     "tailwindcss": "^4",
+    "tsx": "^4",
     "typescript": "^5"
   }
 }

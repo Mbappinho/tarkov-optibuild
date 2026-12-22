@@ -15,10 +15,15 @@ export async function GET(request: Request) {
   try {
     const lang = parseLocale(new URL(request.url).searchParams.get("lang"));
     const catalog = await getCatalog(lang);
-    return Response.json({
-      weapons: catalog.weapons,
-      meta: catalogStats(catalog),
-    });
+    return Response.json(
+      {
+        weapons: catalog.weapons,
+        meta: catalogStats(catalog),
+      },
+      {
+        headers: { "Cache-Control": "public, max-age=60" },
+      },
+    );
   } catch {
     return Response.json({ error: "catalog_unavailable" }, { status: 502 });
   }

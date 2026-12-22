@@ -1,0 +1,686 @@
+{
+  "version": 1,
+  "targets": [
+    "src"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "src/app/api/optimize/route.ts",
+      "file": "src/app/api/optimize/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/api/weapons/route.ts",
+      "file": "src/app/api/weapons/route.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/globals.css",
+      "file": "src/app/globals.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/layout.tsx",
+      "file": "src/app/layout.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/legal/page.tsx",
+      "file": "src/app/legal/page.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/og/route.tsx",
+      "file": "src/app/og/route.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/page.tsx",
+      "file": "src/app/page.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/app/robots.ts",
+      "file": "src/app/robots.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/BuildPartsList.tsx",
+      "file": "src/components/BuildPartsList.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/BuildSheet.tsx",
+      "file": "src/components/BuildSheet.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onOptimize",
+      "line": 144,
+      "file": "src/components/BuildSheet.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onCopyLink",
+      "line": 260,
+      "file": "src/components/BuildSheet.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelectSlot handleSelectSlot",
+      "line": 282,
+      "file": "src/components/BuildSheet.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCopyList onCopyList",
+      "line": 295,
+      "file": "src/components/BuildSheet.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/BuildStatsGrid.tsx",
+      "file": "src/components/BuildStatsGrid.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/FeedbackDialog.tsx",
+      "file": "src/components/FeedbackDialog.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onPointerDown pointerDownOnBackdropRef.current",
+      "line": 85,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClose",
+      "line": 88,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onClose",
+      "line": 111,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setKind",
+      "line": 126,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setTitle",
+      "line": 134,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDetails",
+      "line": 149,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick window.clearTimeout",
+      "line": 164,
+      "file": "src/components/FeedbackDialog.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/HomeFallback.tsx",
+      "file": "src/components/HomeFallback.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/I18nProvider.tsx",
+      "file": "src/components/I18nProvider.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/components/LanguageToggle.tsx",
+      "file": "src/components/LanguageToggle.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setLocale",
+      "line": 26,
+      "file": "src/components/LanguageToggle.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/LegalContent.tsx",
+      "file": "src/components/LegalContent.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 21,
+      "file": "src/components/LegalContent.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "https://vercel.com",
+      "line": 107,
+      "file": "src/components/LegalContent.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ModdingBoard.tsx",
+      "file": "src/components/ModdingBoard.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setFilter",
+      "line": 60,
+      "file": "src/components/ModdingBoard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onSelectSlot",
+      "line": 82,
+      "file": "src/components/ModdingBoard.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/OptimizerApp.tsx",
+      "file": "src/components/OptimizerApp.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onFeedback setFeedbackOpen",
+      "line": 70,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onQueryChange setQuery",
+      "line": 88,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect optimizer.actions.selectWeapon",
+      "line": 92,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onObjectiveChange optimizer.actions.setObjective",
+      "line": 98,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMagazineChange optimizer.actions.setMagazineClass",
+      "line": 99,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSuppressorChange optimizer.actions.setRequireSuppressor",
+      "line": 100,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFleaChange optimizer.actions.setFlea",
+      "line": 101,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onQuestLockedChange optimizer.actions.setQuestLocked",
+      "line": 102,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onLootChange optimizer.actions.setLoot",
+      "line": 103,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBudgetChange optimizer.actions.setBudget",
+      "line": 104,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTraderChange optimizer.actions.setTrader",
+      "line": 105,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onAllTradersChange optimizer.actions.setAllTraders",
+      "line": 106,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOptimize optimizer.actions.runOptimize",
+      "line": 108,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCopyLink handleCopyLink",
+      "line": 110,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOptimize optimizer.actions.runOptimize",
+      "line": 126,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCopyLink handleCopyLink",
+      "line": 128,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onCopyList handleCopyList",
+      "line": 130,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setFeedbackOpen",
+      "line": 137,
+      "file": "src/components/OptimizerApp.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/SettingsPanel.tsx",
+      "file": "src/components/SettingsPanel.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onObjectiveChange",
+      "line": 96,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onMagazineChange",
+      "line": 107,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onSuppressorChange",
+      "line": 115,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onFleaChange",
+      "line": 123,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onQuestLockedChange",
+      "line": 128,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onLootChange",
+      "line": 133,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onBudgetChange",
+      "line": 144,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onAllTradersChange",
+      "line": 174,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onTraderChange",
+      "line": 201,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onOptimize",
+      "line": 217,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onCopyLink",
+      "line": 231,
+      "file": "src/components/SettingsPanel.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/ShoppingListSection.tsx",
+      "file": "src/components/ShoppingListSection.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onCopyList",
+      "line": 34,
+      "file": "src/components/ShoppingListSection.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/SiteFooter.tsx",
+      "file": "src/components/SiteFooter.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/legal",
+      "line": 27,
+      "file": "src/components/SiteFooter.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/TopBar.tsx",
+      "file": "src/components/TopBar.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 35,
+      "file": "src/components/TopBar.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onFeedback",
+      "line": 87,
+      "file": "src/components/TopBar.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/WeaponPicker.tsx",
+      "file": "src/components/WeaponPicker.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange onQueryChange",
+      "line": 77,
+      "file": "src/components/WeaponPicker.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onQueryChange",
+      "line": 85,
+      "file": "src/components/WeaponPicker.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onSelect",
+      "line": 101,
+      "file": "src/components/WeaponPicker.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/hud.tsx",
+      "file": "src/components/hud.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onChange",
+      "line": 74,
+      "file": "src/components/hud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onChange",
+      "line": 156,
+      "file": "src/components/hud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown handleKeyDown",
+      "line": 157,
+      "file": "src/components/hud.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick onChange",
+      "line": 210,
+      "file": "src/components/hud.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "src/components/icons.tsx",
+      "file": "src/components/icons.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/hooks/useBuildOptimizer.ts",
+      "file": "src/hooks/useBuildOptimizer.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/hooks/useClipboardFeedback.ts",
+      "file": "src/hooks/useClipboardFeedback.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/hooks/useWeaponCatalog.ts",
+      "file": "src/hooks/useWeaponCatalog.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/http/rate-limit.ts",
+      "file": "src/lib/http/rate-limit.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/i18n/api-error.ts",
+      "file": "src/lib/i18n/api-error.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/i18n/locale.ts",
+      "file": "src/lib/i18n/locale.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/i18n/messages.ts",
+      "file": "src/lib/i18n/messages.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/i18n/translate.ts",
+      "file": "src/lib/i18n/translate.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/availability.ts",
+      "file": "src/lib/optimizer/availability.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/bounds.ts",
+      "file": "src/lib/optimizer/bounds.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/cache.ts",
+      "file": "src/lib/optimizer/cache.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/hydrate.ts",
+      "file": "src/lib/optimizer/hydrate.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/magazine.ts",
+      "file": "src/lib/optimizer/magazine.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/modding.ts",
+      "file": "src/lib/optimizer/modding.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/optic-rail.ts",
+      "file": "src/lib/optimizer/optic-rail.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/optimize.ts",
+      "file": "src/lib/optimizer/optimize.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/profile-live.ts",
+      "file": "src/lib/optimizer/profile-live.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/ranking.ts",
+      "file": "src/lib/optimizer/ranking.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/request.ts",
+      "file": "src/lib/optimizer/request.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/scoring.ts",
+      "file": "src/lib/optimizer/scoring.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/search.ts",
+      "file": "src/lib/optimizer/search.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/shopping.ts",
+      "file": "src/lib/optimizer/shopping.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/optimizer/types.ts",
+      "file": "src/lib/optimizer/types.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/share/embed.ts",
+      "file": "src/lib/share/embed.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/share/query.ts",
+      "file": "src/lib/share/query.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/site.ts",
+      "file": "src/lib/site.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/tarkov/catalog.ts",
+      "file": "src/lib/tarkov/catalog.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/tarkov/defaults.ts",
+      "file": "src/lib/tarkov/defaults.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/tarkov/json-client.ts",
+      "file": "src/lib/tarkov/json-client.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/tarkov/magazine-rules.ts",
+      "file": "src/lib/tarkov/magazine-rules.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/tarkov/slots.ts",
+      "file": "src/lib/tarkov/slots.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "src/lib/tarkov/types.ts",
+      "file": "src/lib/tarkov/types.ts",
+      "line": 1
+    }
+  ]
+}

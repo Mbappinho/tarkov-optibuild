@@ -46,6 +46,7 @@ Hors ce lot : import stash. Détail : [docs/PLAN.md](docs/PLAN.md).
 ## Tests
 
 ```bash
+npm test
 npm run test:optimizer
 npm run test:live
 npm run test:profile

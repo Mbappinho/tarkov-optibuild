@@ -1,6 +1,12 @@
-import type { BuildPart } from "./optimize";
+import {
+  VENDOR_LOOT,
+  VENDOR_UNAVAILABLE,
+  type BuildPart,
+} from "./types";
 
 export type ShoppingLine = {
+  slotId: string;
+  itemId: string;
   shortName: string;
   slotName: string;
   priceRub: number;
@@ -12,12 +18,20 @@ export type ShoppingGroup = {
   totalRub: number;
 };
 
+function vendorPriority(vendor: string): number {
+  if (vendor === VENDOR_UNAVAILABLE) return 2;
+  if (vendor === VENDOR_LOOT) return 1;
+  return 0;
+}
+
 export function shoppingList(parts: BuildPart[]): ShoppingGroup[] {
   const groups = new Map<string, ShoppingGroup>();
   for (const part of parts) {
     const vendor = part.vendor || "—";
     const group = groups.get(vendor) ?? { vendor, lines: [], totalRub: 0 };
     group.lines.push({
+      slotId: part.slotId,
+      itemId: part.itemId,
       shortName: part.shortName,
       slotName: part.slotName,
       priceRub: part.priceRub,
@@ -28,14 +42,18 @@ export function shoppingList(parts: BuildPart[]): ShoppingGroup[] {
 
   const list = [...groups.values()];
   list.sort((left, right) => {
-    if (left.vendor === "Loot") return 1;
-    if (right.vendor === "Loot") return -1;
-    if (left.vendor === "Indispo") return 1;
-    if (right.vendor === "Indispo") return -1;
-    return right.totalRub - left.totalRub;
+    const priorityDiff =
+      vendorPriority(left.vendor) - vendorPriority(right.vendor);
+    if (priorityDiff !== 0) return priorityDiff;
+    if (right.totalRub !== left.totalRub) return right.totalRub - left.totalRub;
+    return left.vendor.localeCompare(right.vendor);
   });
   for (const group of list) {
-    group.lines.sort((left, right) => right.priceRub - left.priceRub);
+    group.lines.sort(
+      (left, right) =>
+        right.priceRub - left.priceRub ||
+        left.shortName.localeCompare(right.shortName),
+    );
   }
   return list;
 }
@@ -54,7 +72,7 @@ export function shoppingListText(
   const lines = [labels.heading.replace("{name}", weaponName)];
   for (const group of shoppingList(parts)) {
     lines.push(
-      group.vendor === "Indispo" ? labels.unavailable : group.vendor,
+      group.vendor === VENDOR_UNAVAILABLE ? labels.unavailable : group.vendor,
     );
     for (const line of group.lines) {
       lines.push(
